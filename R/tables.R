@@ -75,6 +75,10 @@ table_checks <- function(checks) {
         rows = status == "Fail"
       )
     ) |>
+    gt::cols_align(
+      align = "left",
+      columns = check
+    ) |>
     gt::cols_width(
       check ~ gt::pct(61),
       gt::everything() ~ gt::pct(13)

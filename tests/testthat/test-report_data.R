@@ -81,3 +81,51 @@ test_that("filter_report_data drops orphans unless all grantees", {
   expect_null(grantee$check_inputs$orphan_records)
   expect_equal(nrow(all_grantees$check_inputs$orphan_records), 2)
 })
+
+test_that("read_report_data asks for tar_make when the store is missing", {
+  expect_snapshot(
+    read_report_data(store = file.path(tempdir(), "no-store")),
+    error = TRUE
+  )
+})
+
+test_that("describe_report_scope names the grantee and programs", {
+  config <- make_fixture_config()
+
+  expect_equal(
+    describe_report_scope(grantee = config$grantees[[1]]),
+    "This Data Quality Report examines data collected by all grantees across all of their programs."
+  )
+  expect_equal(
+    describe_report_scope(grantee = config$grantees[[2]]),
+    "This Data Quality Report examines data collected by the **Grantee A** grantee across the following program(s):\n\n- Project A\n- Project B"
+  )
+})
+
+test_that("show_element prints the chart and returns the table", {
+  report_data <- fixture_bundle()
+  png_file <- withr::local_tempfile(fileext = ".png")
+  grDevices::png(png_file)
+  on.exit(grDevices::dev.off(), add = TRUE)
+
+  table <- show_element(
+    report_data = report_data,
+    element = "physical_disability"
+  )
+
+  expect_s3_class(table, "gt_tbl")
+})
+
+test_that("describe_report_scope handles a grantee without programs", {
+  grantee <- list(
+    name = "Grantee B",
+    projects = tibble::tibble(id = character(), name = character()),
+    project_ids = character(),
+    is_all_grantees = FALSE
+  )
+
+  expect_equal(
+    describe_report_scope(grantee = grantee),
+    "This Data Quality Report examines data collected by the **Grantee B** grantee, which has no programs assigned in `_config.yml`."
+  )
+})

@@ -6,15 +6,7 @@
 
 library(targets)
 
-# Files prefixed with two digits are the legacy report scripts, which query
-# the database at source time; they are skipped until they are removed.
-tar_source(
-  files = list.files(
-    path = "R",
-    pattern = "^[a-z].*\\.R$",
-    full.names = TRUE
-  )
-)
+tar_source(files = "R")
 
 list(
   tar_target(

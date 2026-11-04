@@ -1,0 +1,180 @@
+This section analyses data stored in the following files:
+
+- `Enrollment.csv`
+- `Exit.csv`
+- `Disabilities.csv`
+- `EmploymentEducation.csv`
+- `HealthAndDV.csv`
+- `IncomeBenefits.csv`
+- `Services.csv`
+
+Throughout the section, `Disabilities.csv`, `EmploymentEducation.csv`, `HealthAndDV.csv` and `IncomeBenefits.csv` are collectively referred to as *program-specific data files*.
+
+Every enrollment that started in the period must have a record collected at project start in each program-specific data file, and every exit in the period must have a record collected at project exit. A client who is missing that record is counted as a *Missing data record* non-response in the charts and tables below. Each subsection starts with a data record match check that counts the enrollments and exits without a record. Records whose enrollment does not exist in `Enrollment.csv` cannot be attributed to a grantee and are only reported for All Grantees.
+
+#### Common Program Specific Data Elements
+
+##### Income, Benefits and Insurance
+
+Data record match check results for `IncomeBenefits.csv` are shown below:
+
+```{r checks-income-benefits-record-match}
+#| results: asis
+cat(
+  show_checks(
+    checks = checks,
+    area = "Record match",
+    element = c("income", "benefits")
+  )
+)
+```
+
+###### Income from Any Source
+
+`r describe_element(registry = registry, element = "income_from_any_source")`
+
+```{r show-income}
+show_element(report_data = report_data, element = "income_from_any_source")
+```
+
+The following additional checks compare the income from any source answer with the individual income sources and the total monthly income reported by clients with a record:
+
+```{r checks-income}
+#| results: asis
+cat(show_checks(checks = checks, area = "Income"))
+```
+
+###### Non-Cash Benefits from Any Source
+
+`r describe_element(registry = registry, element = "benefits_from_any_source")`
+
+```{r show-benefits}
+show_element(report_data = report_data, element = "benefits_from_any_source")
+```
+
+The following additional checks compare the benefits from any source answer with the individual benefit sources:
+
+```{r checks-benefits}
+#| results: asis
+cat(show_checks(checks = checks, area = "Benefits"))
+```
+
+###### Health Insurance from Any Source
+
+`r describe_element(registry = registry, element = "insurance_from_any_source")`
+
+```{r show-insurance}
+show_element(report_data = report_data, element = "insurance_from_any_source")
+```
+
+The following additional checks compare the health insurance from any source answer with the individual insurance sources:
+
+```{r checks-insurance}
+#| results: asis
+cat(show_checks(checks = checks, area = "Health Insurance"))
+```
+
+##### Health Conditions and Disabilities
+
+Data record match check results for `Disabilities.csv` are shown below:
+
+```{r checks-disabilities-record-match}
+#| results: asis
+cat(
+  show_checks(
+    checks = checks,
+    area = "Record match",
+    element = "disabilities"
+  )
+)
+```
+
+###### Physical Disability
+
+`r describe_element(registry = registry, element = "physical_disability")`
+
+```{r show-physical-disability}
+show_element(report_data = report_data, element = "physical_disability")
+```
+
+###### Developmental Disability
+
+`r describe_element(registry = registry, element = "developmental_disability")`
+
+```{r show-developmental-disability}
+show_element(report_data = report_data, element = "developmental_disability")
+```
+
+###### Chronic Health Condition
+
+`r describe_element(registry = registry, element = "chronic_health_condition")`
+
+```{r show-chronic-health-condition}
+show_element(report_data = report_data, element = "chronic_health_condition")
+```
+
+###### HIV/AIDS
+
+`r describe_element(registry = registry, element = "hiv_aids")`
+
+```{r show-hiv-aids}
+show_element(report_data = report_data, element = "hiv_aids")
+```
+
+###### Mental Health Disorder
+
+`r describe_element(registry = registry, element = "mental_health_disorder")`
+
+```{r show-mental-health-disorder}
+show_element(report_data = report_data, element = "mental_health_disorder")
+```
+
+###### Substance Use Disorder
+
+`r describe_element(registry = registry, element = "substance_use_disorder")`
+
+```{r show-substance-use-disorder}
+show_element(report_data = report_data, element = "substance_use_disorder")
+```
+
+##### Domestic Violence
+
+Data record match check results for domestic violence records in `HealthAndDV.csv` are shown below:
+
+```{r checks-domestic-violence-record-match}
+#| results: asis
+cat(
+  show_checks(
+    checks = checks,
+    area = "Record match",
+    element = "domestic_violence"
+  )
+)
+```
+
+###### Domestic Violence Survivor
+
+`r describe_element(registry = registry, element = "domestic_violence_survivor")`
+
+```{r show-domestic-violence-survivor}
+show_element(
+  report_data = report_data,
+  element = "domestic_violence_survivor"
+)
+```
+
+###### When Occurred
+
+`r describe_element(registry = registry, element = "when_occurred")`
+
+```{r show-when-occurred}
+show_element(report_data = report_data, element = "when_occurred")
+```
+
+###### Currently Fleeing
+
+`r describe_element(registry = registry, element = "currently_fleeing")`
+
+```{r show-currently-fleeing}
+show_element(report_data = report_data, element = "currently_fleeing")
+```

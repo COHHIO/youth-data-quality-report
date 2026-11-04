@@ -1,0 +1,73 @@
+#### Social Security Number
+
+`r describe_element(registry = registry, element = "ssn")` SSN data is recorded in two fields, Social Security Number and SSN Data Quality. A partial SSN counts as a non-response, because it does not identify the client.
+
+```{r show-ssn}
+show_element(report_data = report_data, element = "ssn")
+```
+
+The following table cross-references the values reported in the SSN Data Quality field with the actual number of digits recorded in the SSN field:
+
+```{r table-ssn-crosstab}
+table_ssn_crosstab(check_inputs = report_data$check_inputs)
+```
+
+```{r checks-ssn}
+#| results: asis
+cat(show_checks(checks = checks, area = "SSN"))
+```
+
+#### Date of Birth
+
+`r describe_element(registry = registry, element = "date_of_birth")` Client age is calculated at project start from the date of birth.
+
+```{r show-date-of-birth}
+show_element(report_data = report_data, element = "date_of_birth")
+```
+
+```{r checks-date-of-birth}
+#| results: asis
+cat(show_checks(checks = checks, area = "Date of Birth"))
+```
+
+#### Race and Ethnicity
+
+`r describe_element(registry = registry, element = "race_and_ethnicity")` Clients can self-identify with one or more racial and/or ethnic categories; a client has a response when at least one category other than *Data not collected* is selected.
+
+```{r show-race-and-ethnicity}
+show_element(report_data = report_data, element = "race_and_ethnicity")
+```
+
+```{r checks-race-and-ethnicity}
+#| results: asis
+cat(show_checks(checks = checks, area = "Race and Ethnicity"))
+```
+
+#### Veteran Status
+
+`r describe_element(registry = registry, element = "veteran_status")`
+
+```{r show-veteran-status}
+show_element(report_data = report_data, element = "veteran_status")
+```
+
+#### Relationship to Head of Household
+
+`r describe_element(registry = registry, element = "relationship_to_ho_h")`
+
+```{r show-relationship-to-ho-h}
+show_element(report_data = report_data, element = "relationship_to_ho_h")
+```
+
+```{r checks-relationship-to-ho-h}
+#| results: asis
+cat(show_checks(checks = checks, area = "Relationship to Head of Household"))
+```
+
+#### Living Situation
+
+`r describe_element(registry = registry, element = "living_situation")` At project exit, the living situation is recorded as the destination.
+
+```{r show-living-situation}
+show_element(report_data = report_data, element = "living_situation")
+```

@@ -1,0 +1,12 @@
+```{r describe-report-scope}
+#| results: asis
+cat(describe_report_scope(grantee = grantee))
+```
+
+```{r count-population}
+population_counts <- summarise_population(
+  population = report_data$population
+)
+```
+
+During the period from `r format(report_data$period$start, "%m/%d/%Y")` to `r format(report_data$period$end, "%m/%d/%Y")` there were **`r population_counts$n_entries` enrollments** from **`r population_counts$n_households` distinct households**. Of these enrollments, **`r population_counts$n_adults_entry`** were adults and **`r population_counts$n_hoh_and_or_adult_entry`** were heads of households and/or adults. Additionally, there were **`r population_counts$n_exits` exits**, with **`r population_counts$n_hoh_and_or_adult_exit`** corresponding to heads of households and/or adults.^[Counts for adults and heads of households and/or adults are provided because certain data element responses are only collected for these specific groups.]

@@ -1,0 +1,227 @@
+#### Federal Partner Program Specific Data Elements
+
+##### RHY
+
+###### Referral Source
+
+`r describe_element(registry = registry, element = "referral_source")`
+
+```{r show-referral-source}
+show_element(report_data = report_data, element = "referral_source")
+```
+
+###### Education
+
+Data record match check results for education records in `EmploymentEducation.csv` are shown below:
+
+```{r checks-education-record-match}
+#| results: asis
+cat(
+  show_checks(
+    checks = checks,
+    area = "Record match",
+    element = "education"
+  )
+)
+```
+
+**Last Grade Completed.** `r describe_element(registry = registry, element = "last_grade_completed")`
+
+```{r show-last-grade-completed}
+show_element(report_data = report_data, element = "last_grade_completed")
+```
+
+**School Status.** `r describe_element(registry = registry, element = "school_status")`
+
+```{r show-school-status}
+show_element(report_data = report_data, element = "school_status")
+```
+
+###### Employment Status
+
+Data record match check results for employment records in `EmploymentEducation.csv` are shown below:
+
+```{r checks-employment-record-match}
+#| results: asis
+cat(
+  show_checks(
+    checks = checks,
+    area = "Record match",
+    element = "employment"
+  )
+)
+```
+
+**Employed.** `r describe_element(registry = registry, element = "employed")`
+
+```{r show-employed}
+show_element(report_data = report_data, element = "employed")
+```
+
+**Employment Type.** `r describe_element(registry = registry, element = "employment_type")`
+
+```{r show-employment-type}
+show_element(report_data = report_data, element = "employment_type")
+```
+
+**Not Employed Reason.** `r describe_element(registry = registry, element = "not_employed_reason")`
+
+```{r show-not-employed-reason}
+show_element(report_data = report_data, element = "not_employed_reason")
+```
+
+###### Health Status
+
+Data record match check results for health status records in `HealthAndDV.csv` are shown below:
+
+```{r checks-health-record-match}
+#| results: asis
+cat(
+  show_checks(
+    checks = checks,
+    area = "Record match",
+    element = "health"
+  )
+)
+```
+
+**General Health Status.** `r describe_element(registry = registry, element = "general_health_status")`
+
+```{r show-general-health-status}
+show_element(report_data = report_data, element = "general_health_status")
+```
+
+**Dental Health Status.** `r describe_element(registry = registry, element = "dental_health_status")`
+
+```{r show-dental-health-status}
+show_element(report_data = report_data, element = "dental_health_status")
+```
+
+**Mental Health Status.** `r describe_element(registry = registry, element = "mental_health_status")`
+
+```{r show-mental-health-status}
+show_element(report_data = report_data, element = "mental_health_status")
+```
+
+**Pregnancy Status.** `r describe_element(registry = registry, element = "pregnancy_status")`
+
+```{r show-pregnancy-status}
+show_element(report_data = report_data, element = "pregnancy_status")
+```
+
+###### Formerly a Ward of Child Welfare/Foster Care Agency
+
+`r describe_element(registry = registry, element = "former_ward_child_welfare")`
+
+```{r show-former-ward-child-welfare}
+show_element(report_data = report_data, element = "former_ward_child_welfare")
+```
+
+###### Formerly a Ward of Juvenile Justice System
+
+`r describe_element(registry = registry, element = "former_ward_juvenile_justice")`
+
+```{r show-former-ward-juvenile-justice}
+show_element(
+  report_data = report_data,
+  element = "former_ward_juvenile_justice"
+)
+```
+
+###### Commercial Sexual Exploitation / Sex Trafficking
+
+**Exchange for Sex.** `r describe_element(registry = registry, element = "exchange_for_sex")`
+
+```{r show-exchange-for-sex}
+show_element(report_data = report_data, element = "exchange_for_sex")
+```
+
+**Count of Exchange for Sex.** `r describe_element(registry = registry, element = "count_of_exchange_for_sex")`
+
+```{r show-count-of-exchange-for-sex}
+show_element(report_data = report_data, element = "count_of_exchange_for_sex")
+```
+
+**Asked or Forced to Exchange for Sex.** `r describe_element(registry = registry, element = "asked_or_forced_to_exchange_for_sex")`
+
+```{r show-asked-or-forced-to-exchange-for-sex}
+show_element(
+  report_data = report_data,
+  element = "asked_or_forced_to_exchange_for_sex"
+)
+```
+
+###### Labor Exploitation / Trafficking
+
+**Workplace Violence Threats.** `r describe_element(registry = registry, element = "work_place_violence_threats")`
+
+```{r show-work-place-violence-threats}
+show_element(
+  report_data = report_data,
+  element = "work_place_violence_threats"
+)
+```
+
+**Workplace Promise Difference.** `r describe_element(registry = registry, element = "workplace_promise_difference")`
+
+```{r show-workplace-promise-difference}
+show_element(
+  report_data = report_data,
+  element = "workplace_promise_difference"
+)
+```
+
+The following table cross-references both answers for heads of household and/or adults at exit:
+
+```{r table-labor-crosstab}
+table_labor_crosstab(check_inputs = report_data$check_inputs)
+```
+
+**Coerced to Continue Work.** `r describe_element(registry = registry, element = "coerced_to_continue_work")`
+
+```{r show-coerced-to-continue-work}
+show_element(report_data = report_data, element = "coerced_to_continue_work")
+```
+
+###### Project Completion Status
+
+`r describe_element(registry = registry, element = "project_completion_status")`
+
+```{r show-project-completion-status}
+show_element(report_data = report_data, element = "project_completion_status")
+```
+
+###### Counseling
+
+`r describe_element(registry = registry, element = "counseling_received")`
+
+```{r show-counseling-received}
+show_element(report_data = report_data, element = "counseling_received")
+```
+
+###### Safe and Appropriate Exit
+
+**Client.** `r describe_element(registry = registry, element = "destination_safe_client")`
+
+```{r show-destination-safe-client}
+show_element(report_data = report_data, element = "destination_safe_client")
+```
+
+**Worker.** `r describe_element(registry = registry, element = "destination_safe_worker")`
+
+```{r show-destination-safe-worker}
+show_element(report_data = report_data, element = "destination_safe_worker")
+```
+
+###### Services Provided
+
+Services are recorded in `Services.csv` at the point they are provided rather than at project start or exit, so a single enrollment may have many service records. All heads of household and/or adults are expected to be provided at least one service. An enrollment is considered to have been provided a service if it has at least one service record, regardless of the date the service was provided.
+
+```{r table-services}
+table_services(check_inputs = report_data$check_inputs)
+```
+
+```{r checks-services}
+#| results: asis
+cat(show_checks(checks = checks, area = "Services"))
+```

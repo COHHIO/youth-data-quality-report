@@ -66,3 +66,86 @@ filter_report_data <- function(report_data, project_ids, is_all_grantees) {
 
   report_data
 }
+
+
+#' Read the report data from the `{targets}` store
+#'
+#' @description Rendering never runs the pipeline. When the store has no
+#'   `report_data` yet, this fails with a message saying what to run.
+#'
+#' @param store (String) Path to the `{targets}` data store.
+#'
+#' @return (List) Output of [bundle_report_data()].
+read_report_data <- function(store = targets::tar_config_get("store")) {
+  if (!file.exists(file.path(store, "objects", "report_data"))) {
+    cli::cli_abort(
+      c(
+        "The {.field report_data} target has not been built.",
+        "i" = "Run {.code targets::tar_make()} before rendering the report."
+      )
+    )
+  }
+
+  targets::tar_read(
+    name = report_data,
+    store = store
+  )
+}
+
+
+#' Describe which grantee and programs the report covers
+#'
+#' @param grantee (List) One grantee from [get_grantee()].
+#'
+#' @return (String) Markdown for the report introduction.
+describe_report_scope <- function(grantee) {
+  if (grantee$is_all_grantees) {
+    return(
+      "This Data Quality Report examines data collected by all grantees across all of their programs."
+    )
+  }
+
+  if (nrow(grantee$projects) == 0) {
+    return(
+      paste0(
+        "This Data Quality Report examines data collected by the **",
+        grantee$name,
+        "** grantee, which has no programs assigned in `_config.yml`."
+      )
+    )
+  }
+
+  paste0(
+    "This Data Quality Report examines data collected by the **",
+    grantee$name,
+    "** grantee across the following program(s):\n\n",
+    paste0("- ", grantee$projects$name, collapse = "\n")
+  )
+}
+
+
+#' Show the detail chart and table of one element
+#'
+#' @description Used once per element in the report's detail sections:
+#'   prints the stacked bar chart and returns the count table, which the
+#'   chunk then renders below the chart.
+#'
+#' @param report_data (List) Output of [filter_report_data()].
+#' @param element (String) Element ID.
+#'
+#' @return (gt_tbl) The element's count table.
+show_element <- function(report_data, element) {
+  print(
+    plot_element_responses(
+      responses = report_data$responses,
+      registry = report_data$registry,
+      element = element
+    )
+  )
+
+  table_element_responses(
+    responses = report_data$responses,
+    registry = report_data$registry,
+    element = element
+  )
+}
