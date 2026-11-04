@@ -5,8 +5,8 @@ subsubtitle: "`r params$grantee$name`"
 execute:
   echo: false
 params:
-  period_start_date: "2025-07-01"
-  period_end_date: "2025-09-30"
+  period_start_date: NULL
+  period_end_date: NULL
   grantee: NULL
 ---
 
@@ -14,8 +14,19 @@ params:
 # Set default params for interactive development
 if (!exists("params")) {
     params <- list(
-        period_start_date = lubridate::ymd("2025-07-01"),
-        period_end_date = lubridate::ymd("2025-09-30")
+        period_start_date = lubridate::ymd("2026-04-01"),
+        period_end_date = lubridate::ymd("2026-06-30"),
+        # grantee = list(
+        #     name = "Community Action Council of Columbiana",
+        #     programs = c(
+        #         "Columbiana - Community Action Agency of Columbiana - ODH Youth HP",
+        #         "Columbiana - Community Action Agency of Columbiana - ODH Youth RRH",
+        #         "Columbiana - Community Action Agency of Columbiana - ODH Youth SSO"
+        #     )
+        # )
+        grantee = list(
+            name = "All Grantees"
+        )
     )
 }
 ```
@@ -1401,4 +1412,71 @@ data_exit |>
         total_label = "Total Heads of Household and/or Adults Exits",
         table_title = "Destination Safe Worker (Exit)"
     )
+```
+
+###### Services Provided
+
+Services are recorded in `Services.csv` at the point they are provided rather than at project start or exit, so a single enrollment may have many service records. All heads of household and/or adults are expected to be provided at least one service. An enrollment is considered to have been provided a service if it has at least one service record, regardless of the date the service was provided.
+
+The following table shows the number and percentage of enrollments that started and exited in the period without any service provided:
+
+```{r check-services-provided}
+data_services_summary <- list(
+    "Enrollments" = data_services_entry,
+    "Exits" = data_services_exit
+) |>
+    purrr::map(function(data) {
+        tibble::tibble(
+            total = nrow(data),
+            n_without_service = sum(data$has_service == "No"),
+            pct_without_service = ifelse(total == 0, 0, n_without_service / total)
+        )
+    }) |>
+    dplyr::bind_rows(.id = "population")
+
+data_services_summary |>
+    gt::gt() |>
+    gt::tab_header(
+        title = "Heads of Household and/or Adults without Any Service Provided"
+    ) |>
+    gt::cols_label(
+        population = "Heads of Household and/or Adults",
+        total = "Total Count",
+        n_without_service = "Count without Service",
+        pct_without_service = "% without Service"
+    ) |>
+    gt::fmt_percent(
+        columns = pct_without_service,
+        decimals = 1
+    ) |>
+    gt::cols_align(
+        align = "left",
+        columns = population
+    ) |>
+    gt::cols_width(
+        population ~ gt::pct(37),
+        gt::everything() ~ gt::pct(21)
+    ) |>
+    gt::tab_options(
+        table.font.names = "Roboto",
+        column_labels.font.weight = "bold"
+    )
+```
+
+```{r check-services-provided-status}
+#| results: asis
+for (i in seq_len(nrow(data_services_summary))) {
+    population <- tolower(data_services_summary$population[i])
+    n_without_service <- data_services_summary$n_without_service[i]
+
+    if (n_without_service == 0) {
+        cat(paste0("✅ All heads of household and/or adults ", population, " were provided at least one service.  \n"))
+    } else {
+        cat(paste0(
+            "❌ ", n_without_service, " heads of household and/or adults ", population, " (",
+            scales::percent(data_services_summary$pct_without_service[i], accuracy = 0.1),
+            ") weren't provided any service.  \n"
+        ))
+    }
+}
 ```

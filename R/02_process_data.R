@@ -427,3 +427,29 @@ data_detail_health_insurance_exit <- data_health_insurance_exit |>
         any_source_column = "insurance_from_any_source",
         source_columns = health_insurance_sources
     )
+
+# Process services data
+# Services are recorded per occurrence, so any service record for an
+# enrollment (regardless of date provided) counts as a service provided
+enrollments_with_services <- dm$services |>
+    dplyr::filter(!is.na(type_provided)) |>
+    dplyr::distinct(enrollment_id, personal_id, organization_id) |>
+    dplyr::mutate(has_service = "Yes")
+
+flag_enrollments_with_services <- function(enrollments) {
+    data_hoh_and_or_adult |>
+        dplyr::semi_join(
+            y = enrollments,
+            by = c("enrollment_id", "personal_id", "organization_id")
+        ) |>
+        dplyr::filter(is_hoh_and_or_adult == "Yes") |>
+        dplyr::left_join(
+            y = enrollments_with_services,
+            by = c("enrollment_id", "personal_id", "organization_id")
+        ) |>
+        dplyr::mutate(has_service = tidyr::replace_na(has_service, "No"))
+}
+
+data_services_entry <- flag_enrollments_with_services(entries_in_period)
+
+data_services_exit <- flag_enrollments_with_services(exits_in_period)

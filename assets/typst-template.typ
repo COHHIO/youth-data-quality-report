@@ -154,6 +154,11 @@
   // Set the report body paragraph justification
   set par(justify: true)
 
+  // Don't justify or hyphenate text in table cells, so long labels wrap
+  // cleanly at word boundaries
+  show table: set par(justify: false)
+  show table: set text(hyphenate: false)
+
   // Read in the report write up
   doc
 
