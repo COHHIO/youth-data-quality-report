@@ -27,7 +27,7 @@ Success looks like:
 | Config | `_config.yml` holds the period and the grantee → project mapping, keyed by `project_id` with `project_name` kept as a readable label. "All Grantees" is derived in code as the union of configured projects. |
 | Config coverage | A `check_config_coverage()` function and a `config_coverage` target report projects missing from the config and stale config entries. |
 | Missing data records | Responses are built from the population (entries/exits in period) left-joined to each source, so an enrollment with no data record appears as a *Missing data record* non-response. Summary and detail use the same denominator. |
-| Duplicate data records | When a source has more than one record per enrollment × stage, keep the most recent by information date and count the duplicates as a check. |
+| Duplicate data records | When a source has more than one record per enrollment × stage, keep the most recent by `date_updated` (the tables carry no information date) and count the duplicates as a check. |
 | Orphan data records | Data records in the period whose enrollment ID does not exist in `dm$enrollment` are reported only in the "All Grantees" report. |
 | Age charts | The age histogram and the heads-of-household-by-age chart are removed. Their useful signal becomes checks (impossible age, head of household younger than 14). |
 
@@ -191,7 +191,7 @@ This inventory reproduces the current report's elements and universes. Changing 
 | `exit` | `prep_exit()` | Add `experienced_labor_exploitation` = `work_place_violence_threats == "Yes"` or `workplace_promise_difference == "Yes"`. |
 | `income`, `benefits`, `education`, `employment`, `health`, `domestic_violence` | `prep_program_specific()` | Map `data_collection_stage` to `stage`. |
 
-Duplicate rule: where more than one record exists for an enrollment × stage, keep the most recent by information date. The count of dropped records feeds a check.
+Duplicate rule: where more than one record exists for an enrollment × stage, keep the most recent by `date_updated`. The count of dropped records feeds a check.
 
 ## Responses (`R/responses.R`)
 
@@ -221,10 +221,10 @@ Every check returns rows with columns `area`, `element` (optional), `check`, `n_
 | Integrity | Duplicate enrollment IDs | `check_duplicate_enrollments()` |
 | Integrity | Households with no head of household | `check_household_heads()` |
 | Integrity | Households with more than one head of household | `check_household_heads()` |
-| Integrity | Exits with no matching enrollment (against the unfiltered `dm$enrollment`) | `check_exits_have_enrollment()` |
+| Integrity | Exits in the period with no matching enrollment (All Grantees only, since such an exit has no `project_id`) | `check_orphan_records()` |
 | Integrity | Duplicate data records dropped, per source × stage | `check_duplicate_records()` |
 | Record match | Enrollments / exits with no data record, per source × stage | `check_missing_records()` |
-| Record match | Data records in the period whose enrollment ID is not in `dm$enrollment` (All Grantees only) | `check_orphan_records()` |
+| Record match | Program-specific data records updated in the period whose enrollment ID is not in `dm$enrollment` (All Grantees only) | `check_orphan_records()` |
 | Race and Ethnicity | *Data not collected* selected alongside valid selections | `check_ethnicity_consistency()` |
 | SSN | `ssn_data_quality` inconsistent with SSN length (e.g. *Full SSN reported* without 9 digits; *Data not collected* with digits) | `check_ssn_consistency()` |
 | Date of Birth | Age below 0 or above 100 | `check_age_range()` |
@@ -246,12 +246,11 @@ Fixes a bug in the current code: `check_record_match()` anti-joins data records 
 - Ethnicity selection counts per person.
 - Household composition per `household_id`.
 - Duplicate-record counts from the prep functions.
-- Orphan records (no `project_id`; reported only in "All Grantees").
-- `enrollment_ids`: the unfiltered set of enrollment IDs in `dm$enrollment`, as the reference for exit and orphan checks.
+- Orphan records, computed in the pipeline against the unfiltered `dm$enrollment`: exits in the period and program-specific records with `date_updated` in the period whose enrollment ID is not in `dm$enrollment`. They have no `project_id`, so they are reported only in "All Grantees".
 
 ### Filtering (`R/report_data.R`)
 
-`filter_report_data(report_data, project_ids, is_all_grantees)` filters every project-tagged table to `project_ids`. Reference tables (`enrollment_ids`) are not filtered. Orphan records are kept only when `is_all_grantees` is `TRUE`.
+`filter_report_data(report_data, project_ids, is_all_grantees)` filters every project-tagged table to `project_ids`. Orphan records are kept only when `is_all_grantees` is `TRUE`.
 
 ## Report
 
@@ -355,7 +354,7 @@ New dependencies, added to `postCreateCommand` in `.devcontainer/devcontainer.js
 - `build_responses()`: *Missing data record*, gate filtering, universe filtering, non-response overrides, unknown source/column error.
 - `prep_*()`: duplicate handling, disability completion, labor flag.
 - Each `check_*()`: one passing and one failing fixture.
-- `filter_report_data()`: project filter, reference tables untouched, orphans only for "All Grantees".
+- `filter_report_data()`: project filter, orphans only for "All Grantees".
 
 ## Acceptance
 
