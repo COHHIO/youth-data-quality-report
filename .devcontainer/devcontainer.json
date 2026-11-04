@@ -35,15 +35,26 @@
 		".devcontainer/postCreate.sh",
 		// Specify list of R packages
 		"COHHIO/ryha",
+		"cli",
 		"dplyr",
 		"ggplot2",
+		"glue",
 		"gt",
 		"httpgd",
+		"janitor",
 		"languageserver",
 		"lubridate",
+		"purrr",
 		"quarto",
 		"rmarkdown",
-		"tidyr"
+		"scales",
+		"stringr",
+		"targets",
+		"testthat",
+		"tibble",
+		"tidyr",
+		"withr",
+		"yaml"
 	],
 
 	// Configure tool-specific properties.
