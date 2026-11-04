@@ -70,11 +70,10 @@ classify_enrollments <- function(dm) {
       entry_date = as.Date(entry_date),
       project_id = as.character(project_id),
       relationship_to_ho_h = as.character(relationship_to_ho_h),
-      age = lubridate::time_length(
-        difftime(entry_date, dob),
-        unit = "years"
-      ) |>
-        floor(),
+      age = compute_age(
+        dob = dob,
+        date = entry_date
+      ),
       is_adult = dplyr::case_when(
         age >= 18 ~ "Yes",
         age < 18 ~ "No",
@@ -130,4 +129,20 @@ filter_universe <- function(data, universe) {
       )
     )
   )
+}
+
+
+#' Age in whole years on a date
+#'
+#' @param dob (Date) Dates of birth.
+#' @param date (Date) Dates to measure age on, usually the entry date.
+#'
+#' @return (Numeric) Age in completed years; `NA` when `dob` is missing.
+#' @noRd
+compute_age <- function(dob, date) {
+  lubridate::time_length(
+    difftime(date, dob),
+    unit = "years"
+  ) |>
+    floor()
 }
