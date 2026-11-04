@@ -34,3 +34,13 @@
       ! Unknown grantee "Nope".
       i Valid grantees: "All Grantees", "Grantee A", and "Family & Community Services, Inc.".
 
+# read_config rejects duplicate grantee names
+
+    Code
+      read_config(file = file)
+    Condition
+      Error in `validate_grantee_names()`:
+      ! Invalid grantee names in '_config.yml'.
+      x Grantee name "Grantee A" is used more than once.
+      x "All Grantees" is derived from the other grantees and cannot be listed.
+

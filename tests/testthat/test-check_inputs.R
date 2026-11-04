@@ -64,16 +64,14 @@ test_that("services flags enrollments", {
   expect_equal(nrow(services), 3)
 })
 
-test_that("duplicates are counted", {
+test_that("duplicates are listed with their project", {
   duplicates <- fixture_check_inputs()$duplicates
-  income_entry <- dplyr::filter(
-    duplicates,
-    source == "income",
-    stage == "entry"
-  )
 
-  expect_equal(income_entry$n_duplicates, 1L)
-  expect_equal(sum(duplicates$n_duplicates), 1L)
+  expect_equal(nrow(duplicates), 1)
+  expect_equal(duplicates$source, "income")
+  expect_equal(duplicates$stage, "entry")
+  expect_equal(duplicates$enrollment_id, "E1")
+  expect_equal(duplicates$project_id, "1")
 })
 
 test_that("orphan records are found", {

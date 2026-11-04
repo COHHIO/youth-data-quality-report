@@ -33,7 +33,7 @@ grantee <- get_grantee(
   config = config,
   name = params$grantee
 )
-report_data <- read_report_data() |>
+report_data <- read_report_data(period = config$period) |>
   filter_report_data(
     project_ids = grantee$project_ids,
     is_all_grantees = grantee$is_all_grantees

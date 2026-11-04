@@ -210,3 +210,38 @@ test_that("show_checks formats lines", {
     "❌ Other."
   )
 })
+
+test_that("IDs are only compared within an organization", {
+  dm <- make_fixture_dm()
+  # Reuse E1's enrollment ID and H1's household ID in another organization
+  dm$enrollment$enrollment_id[dm$enrollment$enrollment_id == "E3"] <- "E1"
+  dm$enrollment$household_id[dm$enrollment$household_id == "H2"] <- "H1"
+  dm$domestic_violence$enrollment_id[
+    dm$domestic_violence$enrollment_id == "E3"
+  ] <- "E1"
+  report_data <- fixture_report_data(dm = dm)
+
+  expect_equal(
+    check_duplicate_enrollments(report_data = report_data)$n_affected,
+    0
+  )
+  heads <- check_household_heads(report_data = report_data)
+  expect_equal(affected(heads, "more than one head of household"), 0)
+})
+
+test_that("messages agree with the affected count", {
+  checks <- check_services_provided(report_data = fixture_report_data())
+
+  expect_equal(
+    checks$message[1],
+    "1 of 2 heads of household and/or adults in enrollments was not provided any service."
+  )
+  missing <- check_missing_records(report_data = fixture_report_data())
+  income_entry <- missing$message[
+    missing$element == "income" & grepl("enrollments", missing$message)
+  ]
+  expect_equal(
+    income_entry,
+    "3 of 4 enrollments are missing an income (IncomeBenefits.csv) record."
+  )
+})

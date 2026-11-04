@@ -76,3 +76,24 @@ test_that("filter_universe keeps the right rows", {
     error = TRUE
   )
 })
+
+test_that("compute_age counts the birthday itself", {
+  expect_equal(
+    compute_age(
+      dob = as.Date("2008-07-02"),
+      date = as.Date("2026-07-02")
+    ),
+    18
+  )
+  expect_equal(
+    compute_age(
+      dob = as.Date("2008-07-03"),
+      date = as.Date("2026-07-02")
+    ),
+    17
+  )
+  expect_true(is.na(compute_age(
+    dob = as.Date(NA),
+    date = as.Date("2026-07-02")
+  )))
+})

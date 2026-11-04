@@ -21,6 +21,7 @@ read_config <- function(file) {
 
   period <- parse_config_period(period = raw$period)
 
+  validate_grantee_names(grantees = raw$grantees)
   validate_project_ids(grantees = raw$grantees)
 
   grantees <- purrr::map(
@@ -107,6 +108,46 @@ parse_config_grantee <- function(grantee) {
     project_ids = projects$id,
     is_all_grantees = FALSE
   )
+}
+
+
+#' Check that every grantee has a unique name
+#'
+#' @description Names select the grantee to render, so they must be present
+#'   and unique, and "All Grantees" is reserved for the derived entry.
+#'
+#' @param grantees (List) The raw `grantees` entry of the config.
+#'
+#' @return (NULL) Invisibly; aborts on a missing, repeated, or reserved
+#'   name.
+#' @noRd
+validate_grantee_names <- function(grantees) {
+  names <- purrr::map_chr(
+    grantees,
+    function(grantee) grantee$name %||% NA_character_
+  )
+  repeated <- unique(names[duplicated(names) & !is.na(names)])
+
+  problems <- c(
+    if (anyNA(names)) "A grantee has no {.field name}.",
+    if (length(repeated) > 0) {
+      "Grantee name{?s} {.val {repeated}} {?is/are} used more than once."
+    },
+    if ("All Grantees" %in% names) {
+      "{.val All Grantees} is derived from the other grantees and cannot be listed."
+    }
+  )
+
+  if (length(problems) > 0) {
+    cli::cli_abort(
+      c(
+        "Invalid grantee names in {.file _config.yml}.",
+        purrr::set_names(problems, rep("x", length(problems)))
+      )
+    )
+  }
+
+  invisible(NULL)
 }
 
 
@@ -478,4 +519,34 @@ report_config_coverage <- function(coverage) {
   }
 
   invisible(NULL)
+}
+
+
+#' Select the grantees to render
+#'
+#' @description Grantees with no projects in the config would get a report
+#'   of empty placeholders, so they are skipped with a warning until their
+#'   projects are assigned (see [check_config_coverage()]).
+#'
+#' @param config (List) Output of [read_config()].
+#'
+#' @return (List) The grantees with at least one project, "All Grantees"
+#'   first.
+grantees_to_render <- function(config) {
+  has_projects <- purrr::map_lgl(
+    config$grantees,
+    function(grantee) length(grantee$project_ids) > 0
+  )
+  skipped <- purrr::map_chr(config$grantees[!has_projects], "name")
+
+  if (length(skipped) > 0) {
+    cli::cli_warn(
+      c(
+        "Skipping {length(skipped)} grantee{?s} with no projects in {.file _config.yml}: {.val {skipped}}.",
+        "i" = "See {.code targets::tar_read(config_coverage)} for unassigned projects."
+      )
+    )
+  }
+
+  config$grantees[has_projects]
 }

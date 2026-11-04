@@ -73,19 +73,10 @@ build_check_inputs <- function(dm, population, sources, period) {
       population = population,
       sources = sources
     ),
-    duplicates = purrr::imap(
-      sources,
-      function(source_data, source_name) {
-        n_duplicates <- attr(source_data, "n_duplicates") %||%
-          c(entry = 0L, exit = 0L)
-        tibble::tibble(
-          source = source_name,
-          stage = names(n_duplicates),
-          n_duplicates = unname(n_duplicates)
-        )
-      }
-    ) |>
-      purrr::list_rbind(),
+    duplicates = build_duplicates_input(
+      population = population,
+      sources = sources
+    ),
     orphan_records = build_orphan_records_input(
       dm = dm,
       period = period
@@ -386,4 +377,46 @@ build_orphan_records_input <- function(dm, period) {
     }
   ) |>
     purrr::list_rbind(names_to = "source")
+}
+
+
+#' Build the input for the duplicate record check
+#'
+#' @description The duplicates dropped by [keep_latest_record()] are found
+#'   over the whole history of every file. Joining them to the population
+#'   keeps those of enrollments and exits in the period and tags them with
+#'   `project_id`, so each grantee only sees its own.
+#'
+#' @inheritParams build_check_inputs
+#'
+#' @return (Data frame) One row per dropped record: `source`, `stage`, the
+#'   ID columns, and `project_id`.
+#' @noRd
+build_duplicates_input <- function(population, sources) {
+  population_by_stage <- purrr::map(
+    c(entry = "entries", exit = "exits"),
+    function(population_name) {
+      population[[population_name]] |>
+        dplyr::select(dplyr::all_of(id_columns()), project_id)
+    }
+  ) |>
+    purrr::list_rbind(names_to = "stage")
+
+  purrr::map(
+    sources,
+    function(source_data) {
+      attr(source_data, "dropped") %||%
+        tibble::tibble(
+          enrollment_id = character(),
+          personal_id = character(),
+          organization_id = integer(),
+          stage = character()
+        )
+    }
+  ) |>
+    purrr::list_rbind(names_to = "source") |>
+    dplyr::inner_join(
+      y = population_by_stage,
+      by = c(id_columns(), "stage")
+    )
 }

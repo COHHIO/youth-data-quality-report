@@ -35,6 +35,8 @@ These differences from the old report are by design (see the spec's *Acceptance*
 - New checks: duplicate records, SSN quality against SSN length, age range, heads of household younger than 14, and race and ethnicity in the summary.
 - A record whose value is `NA` counts as *Data not collected* (the old code counted it as a response). No element in the two compared grantees was affected.
 - The age histogram and the heads-of-household-by-age chart were removed.
+- Age at entry now counts the birthday itself (the old calculation divided by 365.25 days and was one year short on the birthday). In this period, 2 entries move from under 18 to 18, which can change adult and heads of household and/or adults denominators by up to 2. The comparison above was run before this fix.
+- Duplicate enrollment IDs and household heads are now compared within an organization, as HMIS IDs are only unique within one.
 
 ## Open item
 

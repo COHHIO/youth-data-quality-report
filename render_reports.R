@@ -14,7 +14,7 @@ source("R/config.R")
 config <- read_config(file = "_config.yml")
 
 purrr::walk(
-  config$grantees,
+  grantees_to_render(config = config),
   function(grantee) {
     output_file <- glue::glue(
       "Data Quality Report - {grantee$name} - ",

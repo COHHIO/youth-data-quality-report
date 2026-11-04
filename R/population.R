@@ -140,9 +140,9 @@ filter_universe <- function(data, universe) {
 #' @return (Numeric) Age in completed years; `NA` when `dob` is missing.
 #' @noRd
 compute_age <- function(dob, date) {
-  lubridate::time_length(
-    difftime(date, dob),
-    unit = "years"
-  ) |>
-    floor()
+  lubridate::interval(
+    start = dob,
+    end = date
+  ) %/%
+    lubridate::years(1)
 }

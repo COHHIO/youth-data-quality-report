@@ -151,3 +151,43 @@ test_that("check_config_coverage flags each issue", {
   expect_equal(mismatch$config_name, "Project D (old name)")
   expect_equal(mismatch$grantee, "Family & Community Services, Inc.")
 })
+
+test_that("read_config rejects duplicate grantee names", {
+  file <- write_fixture_yaml(
+    text = c(
+      "period: {start: 2026-07-01, end: 2026-09-30}",
+      "grantees:",
+      "  - name: Grantee A",
+      "    projects: [{id: 1, name: Project A}]",
+      "  - name: Grantee A",
+      "    projects: [{id: 2, name: Project B}]",
+      "  - name: All Grantees",
+      "    projects: [{id: 3, name: Project C}]"
+    )
+  )
+
+  expect_snapshot(read_config(file = file), error = TRUE)
+})
+
+test_that("grantees_to_render skips grantees without projects", {
+  file <- write_fixture_yaml(
+    text = c(
+      "period: {start: 2026-07-01, end: 2026-09-30}",
+      "grantees:",
+      "  - name: Grantee A",
+      "    projects: [{id: 1, name: Project A}]",
+      "  - name: Grantee B",
+      "    projects: []"
+    )
+  )
+  config <- read_config(file = file)
+
+  expect_warning(
+    grantees <- grantees_to_render(config = config),
+    regexp = "Grantee B"
+  )
+  expect_equal(
+    purrr::map_chr(grantees, "name"),
+    c("All Grantees", "Grantee A")
+  )
+})

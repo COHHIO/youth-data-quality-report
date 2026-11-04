@@ -71,12 +71,17 @@ filter_report_data <- function(report_data, project_ids, is_all_grantees) {
 #' Read the report data from the `{targets}` store
 #'
 #' @description Rendering never runs the pipeline. When the store has no
-#'   `report_data` yet, this fails with a message saying what to run.
+#'   `report_data` yet, or it was built for another period than the one in
+#'   `_config.yml`, this fails with a message saying what to run.
 #'
+#' @param period (List) `start` and `end` dates, from [read_config()].
 #' @param store (String) Path to the `{targets}` data store.
 #'
 #' @return (List) Output of [bundle_report_data()].
-read_report_data <- function(store = targets::tar_config_get("store")) {
+read_report_data <- function(
+  period,
+  store = targets::tar_config_get("store")
+) {
   if (!file.exists(file.path(store, "objects", "report_data"))) {
     cli::cli_abort(
       c(
@@ -86,10 +91,42 @@ read_report_data <- function(store = targets::tar_config_get("store")) {
     )
   }
 
-  targets::tar_read(
+  report_data <- targets::tar_read(
     name = report_data,
     store = store
   )
+
+  check_report_period(
+    report_data = report_data,
+    period = period
+  )
+
+  report_data
+}
+
+
+#' Check that the report data matches the configured period
+#'
+#' @description Guards against rendering a new period's title over the
+#'   previous period's numbers, when `_config.yml` was edited but the
+#'   pipeline was not run again.
+#'
+#' @param report_data (List) Output of [bundle_report_data()].
+#' @param period (List) `start` and `end` dates, from [read_config()].
+#'
+#' @return (NULL) Invisibly; aborts when the periods differ.
+check_report_period <- function(report_data, period) {
+  if (!identical(report_data$period, period)) {
+    cli::cli_abort(
+      c(
+        "The {.field report_data} target was built for another period.",
+        "x" = "Built for {format(report_data$period$start)} to {format(report_data$period$end)}; {.file _config.yml} has {format(period$start)} to {format(period$end)}.",
+        "i" = "Run {.code targets::tar_make()} before rendering the report."
+      )
+    )
+  }
+
+  invisible(NULL)
 }
 
 

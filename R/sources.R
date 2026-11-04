@@ -46,17 +46,16 @@ build_sources <- function(dm, population) {
 #'
 #' @return (Data frame) `data` with one row per `by`. Its `n_duplicates`
 #'   attribute is a named integer vector, `entry` and `exit`, of the rows
-#'   dropped per stage.
+#'   dropped per stage, and its `dropped` attribute holds the ID columns and
+#'   `stage` of each dropped row, so the duplicates can be attributed to a
+#'   project and period in [build_check_inputs()].
 keep_latest_record <- function(data, by) {
   if ("date_updated" %in% names(data)) {
     data <- dplyr::arrange(data, dplyr::desc(date_updated))
   }
 
-  latest <- dplyr::distinct(
-    data,
-    dplyr::pick(dplyr::all_of(by)),
-    .keep_all = TRUE
-  )
+  is_duplicate <- duplicated(dplyr::select(data, dplyr::all_of(by)))
+  latest <- data[!is_duplicate, ]
 
   n_duplicates <- purrr::map_int(
     c(entry = "entry", exit = "exit"),
@@ -66,6 +65,8 @@ keep_latest_record <- function(data, by) {
   )
 
   attr(latest, "n_duplicates") <- n_duplicates
+  attr(latest, "dropped") <- data[is_duplicate, ] |>
+    dplyr::select(dplyr::all_of(id_columns()), stage)
   latest
 }
 
@@ -268,6 +269,7 @@ prep_disabilities <- function(dm) {
     )
 
   attr(wide, "n_duplicates") <- attr(latest, "n_duplicates")
+  attr(wide, "dropped") <- attr(latest, "dropped")
   wide
 }
 

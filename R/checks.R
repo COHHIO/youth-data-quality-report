@@ -123,7 +123,7 @@ show_checks <- function(checks, area, element = NULL) {
 check_duplicate_enrollments <- function(report_data) {
   entries <- report_data$population$entries
   n_affected <- entries |>
-    dplyr::count(enrollment_id) |>
+    dplyr::count(dplyr::pick(dplyr::all_of(id_columns()))) |>
     dplyr::filter(n > 1) |>
     nrow()
   n_total <- nrow(entries)
@@ -149,7 +149,7 @@ check_household_heads <- function(report_data) {
   households <- report_data$check_inputs$enrollment_client |>
     dplyr::summarise(
       n_hoh = sum(relationship_to_ho_h %in% "Self (head of household)"),
-      .by = household_id
+      .by = c(household_id, organization_id)
     )
   n_total <- nrow(households)
   n_without <- sum(households$n_hoh == 0)
@@ -179,24 +179,21 @@ check_household_heads <- function(report_data) {
 #' Report duplicate data records dropped during preparation
 #'
 #' @description Where a file holds more than one record for the same
-#'   enrollment and stage, [keep_latest_record()] keeps the latest. One row
-#'   per source, adding the entry and exit stages together.
+#'   enrollment and stage, [keep_latest_record()] keeps the latest. Counts
+#'   only duplicates of the grantee's enrollments and exits in the period.
+#'   One row per source, adding the entry and exit stages together.
 #'
 #' @inheritParams run_checks
 #'
 #' @return (Data frame) One row from [new_check()] per source.
 check_duplicate_records <- function(report_data) {
-  duplicates <- report_data$check_inputs$duplicates |>
-    dplyr::summarise(
-      n_duplicates = sum(n_duplicates),
-      .by = source
-    )
+  duplicates <- report_data$check_inputs$duplicates
 
-  purrr::map2(
-    duplicates$source,
-    duplicates$n_duplicates,
-    function(source, n_affected) {
+  purrr::map(
+    names(source_labels()),
+    function(source) {
       label <- source_label(source = source)
+      n_affected <- sum(duplicates$source == source)
       new_check(
         area = "Integrity",
         check = glue::glue("Duplicate {label} records"),
@@ -244,7 +241,7 @@ check_missing_records <- function(report_data) {
         ),
         fail_message = glue::glue(
           "{{n_affected}} of {{n_total}} {tolower(population)} ",
-          "{{?is/are}} missing {article} {label} record."
+          "{{cli::qty(n_affected)}}{{?is/are}} missing {article} {label} record."
         ),
         element = source
       )
@@ -503,7 +500,8 @@ check_services_provided <- function(report_data) {
         ),
         fail_message = glue::glue(
           "{{n_affected}} of {{n_total}} heads of household and/or adults ",
-          "in {population} {{?was/were}} not provided any service."
+          "in {population} {{cli::qty(n_affected)}}{{?was/were}} not ",
+          "provided any service."
         )
       )
     }
@@ -512,14 +510,13 @@ check_services_provided <- function(report_data) {
 }
 
 
-#' Describe a data source in check messages
+#' Labels of the data sources in check messages
 #'
-#' @param source (String) Source name from [build_sources()].
-#'
-#' @return (String) A label naming the record type and its HMIS file.
+#' @return (Character) Labels naming each record type and its HMIS file,
+#'   named by source (see [build_sources()]).
 #' @noRd
-source_label <- function(source) {
-  labels <- c(
+source_labels <- function() {
+  c(
     enrollment_client = "enrollment (Enrollment.csv)",
     ethnicity = "race and ethnicity (Client.csv)",
     exit = "exit (Exit.csv)",
@@ -531,6 +528,15 @@ source_label <- function(source) {
     employment = "employment (EmploymentEducation.csv)",
     health = "health status (HealthAndDV.csv)"
   )
+}
 
-  labels[[source]]
+
+#' Describe a data source in check messages
+#'
+#' @param source (String) Source name from [build_sources()].
+#'
+#' @return (String) A label naming the record type and its HMIS file.
+#' @noRd
+source_label <- function(source) {
+  source_labels()[[source]]
 }

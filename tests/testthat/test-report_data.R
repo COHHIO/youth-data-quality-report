@@ -84,7 +84,10 @@ test_that("filter_report_data drops orphans unless all grantees", {
 
 test_that("read_report_data asks for tar_make when the store is missing", {
   expect_snapshot(
-    read_report_data(store = file.path(tempdir(), "no-store")),
+    read_report_data(
+      period = make_fixture_period(),
+      store = file.path(tempdir(), "no-store")
+    ),
     error = TRUE
   )
 })
@@ -127,5 +130,42 @@ test_that("describe_report_scope handles a grantee without programs", {
   expect_equal(
     describe_report_scope(grantee = grantee),
     "This Data Quality Report examines data collected by the **Grantee B** grantee, which has no programs assigned in `_config.yml`."
+  )
+})
+
+test_that("filter_report_data scopes duplicate records to the grantee", {
+  project_1 <- filter_report_data(
+    report_data = fixture_bundle(),
+    project_ids = "1",
+    is_all_grantees = FALSE
+  )
+  project_2 <- filter_report_data(
+    report_data = fixture_bundle(),
+    project_ids = "2",
+    is_all_grantees = FALSE
+  )
+
+  expect_equal(nrow(project_1$check_inputs$duplicates), 1)
+  expect_equal(nrow(project_2$check_inputs$duplicates), 0)
+})
+
+test_that("check_report_period rejects a store built for another period", {
+  report_data <- fixture_bundle()
+
+  expect_no_error(
+    check_report_period(
+      report_data = report_data,
+      period = make_fixture_period()
+    )
+  )
+  expect_snapshot(
+    check_report_period(
+      report_data = report_data,
+      period = list(
+        start = as.Date("2026-10-01"),
+        end = as.Date("2026-12-31")
+      )
+    ),
+    error = TRUE
   )
 })
