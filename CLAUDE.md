@@ -8,7 +8,7 @@ Quarterly HMIS data quality report for COHHIO youth grantees, one Typst PDF per 
 _config.yml ──► _targets.R (period-level, all projects) ──► report_data target
                                                               │
 report.qmd (param: grantee) ── filter_report_data() once ─────┘
-render_reports.R ── loops quarto::quarto_render() over grantees
+render_reports.R ── loops render_report() over grantees
 ```
 
 - `_targets.R` pulls `dm` once (`pull_dm()`), builds the population, the prepared sources, the long `responses` table, and the check inputs, and bundles them into `report_data`.
