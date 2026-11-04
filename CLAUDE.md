@@ -13,7 +13,7 @@ render_reports.R ── loops quarto::quarto_render() over grantees
 
 - `_targets.R` pulls `dm` once (`pull_dm()`), builds the population, the prepared sources, the long `responses` table, and the check inputs, and bundles them into `report_data`.
 - `report.qmd` and `qmd/*.qmd` only call functions: `read_report_data()`, `filter_report_data()`, `run_checks()`, `show_element()`, `show_checks()`, and the `plot_*()`/`table_*()` functions. No inline wrangling.
-- `R/` holds every function, one topic per file: `config.R`, `database.R`, `population.R`, `sources.R`, `registry.R`, `responses.R`, `check_inputs.R`, `checks.R`, `report_data.R`, `plots.R`, `tables.R`, and `aaa.R` (shared constants).
+- `R/` holds every function, one topic per file: `config.R`, `database.R`, `render.R`, `population.R`, `sources.R`, `registry.R`, `responses.R`, `check_inputs.R`, `checks.R`, `report_data.R`, `plots.R`, `tables.R`, and `aaa.R` (shared constants).
 
 ## Commands
 
@@ -22,7 +22,7 @@ All R runs inside the devcontainer. The database needs the Bitwarden secrets, wh
 - Build the pipeline: `targets::tar_make()`
 - Check the config against the data: `targets::tar_read(config_coverage)`
 - Pull fresh data within the same period: `targets::tar_invalidate(dm)`, then `targets::tar_make()`
-- Render one report: `quarto::quarto_render(input = "report.qmd", execute_params = list(grantee = "Huck House"))`
+- Render one report: `render_report(grantee_name = "Zepf Center", period = config$period)` (examples in the `if (FALSE)` block of `render_reports.R`; use `"All Grantees"` for the combined report)
 - Render every report: `source("render_reports.R")`
 - Run the tests: `Rscript -e 'testthat::test_dir("tests/testthat")'`
 
