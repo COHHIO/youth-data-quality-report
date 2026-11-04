@@ -120,3 +120,34 @@ test_that("read_config accepts a grantee with no projects", {
   expect_equal(config$grantees[[3]]$project_ids, character())
   expect_equal(config$grantees[[1]]$project_ids, "1")
 })
+
+test_that("check_config_coverage flags each issue", {
+  expect_warning(
+    coverage <- check_config_coverage(
+      dm = make_fixture_dm(),
+      config = make_fixture_config()
+    ),
+    class = "rlang_warning"
+  )
+  issues <- coverage |>
+    dplyr::arrange(issue, project_id)
+
+  expect_equal(
+    paste(issues$issue, issues$project_id, sep = "/"),
+    c(
+      "config_name_mismatch/4",
+      "config_project_inactive/4",
+      "config_project_not_found/99",
+      "project_not_in_config/3"
+    )
+  )
+
+  unmapped <- dplyr::filter(coverage, issue == "project_not_in_config")
+  expect_equal(unmapped$probable_grantee, "Grantee A")
+  expect_equal(unmapped$organization_id, "10")
+
+  mismatch <- dplyr::filter(coverage, issue == "config_name_mismatch")
+  expect_equal(mismatch$project_name, "Project D")
+  expect_equal(mismatch$config_name, "Project D (old name)")
+  expect_equal(mismatch$grantee, "Family & Community Services, Inc.")
+})

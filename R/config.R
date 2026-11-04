@@ -295,3 +295,187 @@ migrate_config_to_ids <- function(file, dm) {
 
   invisible(unresolved)
 }
+
+
+#' Compare the config against the projects in the data
+#'
+#' @description Run before rendering a new period to decide whether
+#'   `_config.yml` needs updating. Reports four kinds of discrepancy:
+#'
+#'   - `project_not_in_config`: a project with entries or exits in the period
+#'     that no grantee lists. Its `probable_grantee` is the grantee with the
+#'     most enrollments among configured projects of the same
+#'     `organization_id`.
+#'   - `config_project_not_found`: a configured project ID that is not in
+#'     `dm$project`.
+#'   - `config_name_mismatch`: the project ID exists but its name in the data
+#'     differs from the label in the config, usually a rename.
+#'   - `config_project_inactive`: a configured project with no entries or
+#'     exits in the period. Informational.
+#'
+#'   Raises a warning when any project is missing from the config, so the
+#'   `config_coverage` target surfaces it during `targets::tar_make()`.
+#'
+#' @param dm (List) Data model from `ryha::create_dm()`.
+#' @param config (List) Output of [read_config()].
+#'
+#' @return (Data frame) One row per discrepancy with `issue`, `project_id`,
+#'   `project_name` (name in the data), `config_name` (label in the config),
+#'   `grantee`, `organization_id`, and `probable_grantee`.
+check_config_coverage <- function(dm, config) {
+  configured <- purrr::keep(
+    config$grantees,
+    function(grantee) !grantee$is_all_grantees
+  ) |>
+    purrr::map(
+      function(grantee) {
+        grantee$projects |>
+          dplyr::mutate(grantee = grantee$name)
+      }
+    ) |>
+    purrr::list_rbind() |>
+    dplyr::select(
+      grantee,
+      project_id = id,
+      config_name = name
+    )
+
+  projects <- dm$project |>
+    dplyr::mutate(project_id = as.character(project_id)) |>
+    dplyr::select(project_id, project_name)
+
+  population <- build_population(
+    dm = dm,
+    period = config$period
+  )
+  active_ids <- unique(c(
+    population$entries$project_id,
+    population$exits$project_id
+  ))
+
+  enrollment_projects <- dm$enrollment |>
+    dplyr::mutate(
+      project_id = as.character(project_id),
+      organization_id = as.character(organization_id)
+    ) |>
+    dplyr::select(project_id, organization_id)
+
+  project_organizations <- enrollment_projects |>
+    dplyr::count(project_id, organization_id) |>
+    dplyr::slice_max(
+      order_by = n,
+      n = 1,
+      with_ties = FALSE,
+      by = project_id
+    ) |>
+    dplyr::select(project_id, organization_id)
+
+  organization_grantees <- enrollment_projects |>
+    dplyr::inner_join(
+      y = configured,
+      by = "project_id"
+    ) |>
+    dplyr::count(organization_id, grantee) |>
+    dplyr::slice_max(
+      order_by = n,
+      n = 1,
+      with_ties = FALSE,
+      by = organization_id
+    ) |>
+    dplyr::select(organization_id, probable_grantee = grantee)
+
+  not_in_config <- projects |>
+    dplyr::filter(
+      project_id %in% active_ids,
+      !project_id %in% configured$project_id
+    ) |>
+    dplyr::left_join(
+      y = project_organizations,
+      by = "project_id"
+    ) |>
+    dplyr::left_join(
+      y = organization_grantees,
+      by = "organization_id"
+    ) |>
+    dplyr::mutate(issue = "project_not_in_config")
+
+  configured_in_data <- configured |>
+    dplyr::inner_join(
+      y = projects,
+      by = "project_id"
+    )
+
+  not_found <- configured |>
+    dplyr::anti_join(
+      y = projects,
+      by = "project_id"
+    ) |>
+    dplyr::mutate(issue = "config_project_not_found")
+
+  name_mismatch <- configured_in_data |>
+    dplyr::filter(config_name != project_name) |>
+    dplyr::mutate(issue = "config_name_mismatch")
+
+  inactive <- configured_in_data |>
+    dplyr::filter(!project_id %in% active_ids) |>
+    dplyr::mutate(issue = "config_project_inactive")
+
+  coverage <- dplyr::bind_rows(
+    not_in_config,
+    not_found,
+    name_mismatch,
+    inactive
+  ) |>
+    dplyr::select(
+      issue,
+      project_id,
+      project_name,
+      config_name,
+      grantee,
+      organization_id,
+      probable_grantee
+    )
+
+  report_config_coverage(coverage = coverage)
+
+  coverage
+}
+
+
+#' Print a summary of the config coverage check
+#'
+#' @param coverage (Data frame) Output of [check_config_coverage()].
+#'
+#' @return Invisibly `NULL`. Warns when projects are missing from the config.
+#' @noRd
+report_config_coverage <- function(coverage) {
+  counts <- dplyr::count(coverage, issue)
+
+  if (nrow(counts) == 0) {
+    cli::cli_inform(c("v" = "{.file _config.yml} matches the data."))
+    return(invisible(NULL))
+  }
+
+  cli::cli_inform(
+    c(
+      "Config coverage:",
+      purrr::set_names(
+        glue::glue("{counts$issue}: {counts$n}"),
+        rep("*", nrow(counts))
+      )
+    )
+  )
+
+  unmapped <- dplyr::filter(coverage, issue == "project_not_in_config")
+
+  if (nrow(unmapped) > 0) {
+    cli::cli_warn(
+      c(
+        "{nrow(unmapped)} active project{?s} {?is/are} not assigned to any grantee in {.file _config.yml}.",
+        "i" = "See {.code targets::tar_read(config_coverage)}."
+      )
+    )
+  }
+
+  invisible(NULL)
+}
