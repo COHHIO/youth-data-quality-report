@@ -1,73 +1,96 @@
-organizations:
-  - name: All Grantees
-  - name: Clintonville-Beechwold Community Resource Center
-    programs:
-      - CBCRC - ODH HY (Homeless Youth)
-  - name: Community Action Council of Columbiana
-    programs:
-      - Columbiana - Community Action Agency of Columbiana - ODH Youth HP
-      - Columbiana - Community Action Agency of Columbiana - ODH Youth RRH
-      - Columbiana - Community Action Agency of Columbiana - ODH Youth SSO
-  - name: Community Action Commission of Lancaster-Fairfield County
-    programs:
-      - Fairfield - Lancaster Fairfield CAA - ODH - ES Overflow
-      - zzFairfield - Lancaster Fairfield CAA - ODH Youth RRH
-      - Fairfield - Lancaster Fairfield CAA - HASFY - ODH - SSO
-      - Fairfield - Lancaster Fairfield CAA - ODH - SO
-      - Fairfield - Lancaster Fairfield CAA - HASFY - ODH - HP
-  - name: Family & Community Services, Inc.
-    programs:
-      - Geauga - Axess Family Services Inc - Next Step - ODH SSO
-      - Geauga - Axess Family Services Inc - Next Step - ODH TH
-      - Geauga - Family & Community Services Inc - Next Step - ODH SSO
-      - Geauga - Family & Community Services Inc - Next Step - ODH TH
-  - name: Home for Families
-    programs:
-      - Fayette - CAC of Fayette County - ODH TAY - RRH
-      - HFF - ODH TAY HP
-      - HFF - ODH Employment Services
-  - name: Hospital Council of Northwest Ohio
-    programs:
-      - SSO HCNWO Homeless Youth Project
-  - name: Huck House
-    programs:
-      - ODH Whitehall
-  - name: Lighthouse Youth Services
-    programs:
-      - LYS Mecum House Youth Crisis Shelter
-      - LYS Sheakley Center for Youth
-      - Lighthouse Street Outreach OH253
-      - LYS HHS Street Outreach
-      - LYS Youth Outreach Non-Homeless
-  - name: Marion Goodwill Industries, Inc.
-    programs:
-      - Targeted Services for Homeless Youths and Homeless
-  - name: Sojouners Care Network
-    programs:
-      - Vinton - Sojourners Care Network - ODH TLP - TH
-  - name: Summit County Health District
-    programs:
-      - Family Promise ODH RRH
-      - Harmony ODH Emergency Shelter (Harmony House)
-      - Infant Vitality Project ODH TH (GJCF)
-      - Street Outreach Services ODH (Shelter Care)
-      - Lavender Landing LGBTQ Youth ODH HP (CANAPI)
-      - Central Intake ODH HP (UWSM)
-  - name: The Center for Healthy Families
-    programs:
-      - Healthy Families Housing
-  - name: The Trumbull County Health Department
-    programs:
-      - Greater Youngstown-Warren Urban League
-  - name: A Place for Me (YWCA of Greater Cleveland)
-    programs:
-      - Bellefaire JCB - ODH
-      - EDEN - ODH - APFM
-      - FL - ODH
-      - NEOCH - ODH
-      - A Place 4 Me - ODH
-      - Community of Hope - ODH
-  - name: Zepf Center
-    programs:
-      - ES Zepf Safety Net - Shelter
-      - SO Zepf Safety Net - Street Outreach RHY
+period:
+  start: '2026-07-01'
+  end: '2026-09-30'
+grantees:
+- name: Clintonville-Beechwold Community Resource Center
+  projects:
+  - id: 30
+    name: CBCRC - ODH HY (Homeless Youth)
+- name: Community Action Council of Columbiana
+  projects:
+  - id: 13
+    name: Columbiana - Community Action Agency of Columbiana - ODH Youth HP
+  - id: 12
+    name: Columbiana - Community Action Agency of Columbiana - ODH Youth RRH
+  - id: 14
+    name: Columbiana - Community Action Agency of Columbiana - ODH Youth SSO
+- name: Community Action Commission of Lancaster-Fairfield County
+  projects:
+  - id: 1
+    name: Fairfield - Lancaster Fairfield CAA - ODH - ES Overflow
+  - id: 3
+    name: zzFairfield - Lancaster Fairfield CAA - ODH Youth RRH
+  - id: 4
+    name: Fairfield - Lancaster Fairfield CAA - HASFY - ODH - SSO
+  - id: 2
+    name: Fairfield - Lancaster Fairfield CAA - ODH - SO
+  - id: 5
+    name: Fairfield - Lancaster Fairfield CAA - HASFY - ODH - HP
+- name: Family & Community Services, Inc.
+  projects:
+  - id: 39
+    name: Geauga - Axess Family Services Inc - Next Step - ODH SSO
+  - id: 38
+    name: Geauga - Axess Family Services Inc - Next Step - ODH TH
+  - id: 24
+    name: Geauga - Family & Community Services Inc - Next Step - ODH SSO
+  - id: 23
+    name: Geauga - Family & Community Services Inc - Next Step - ODH TH
+- name: Home for Families
+  projects:
+  - id: 26
+    name: Fayette - CAC of Fayette County - ODH TAY - RRH
+  - id: 28
+    name: HFF - ODH TAY HP
+  - id: 29
+    name: HFF - ODH Employment Services
+- name: Hospital Council of Northwest Ohio
+  projects:
+  - id: 27
+    name: SSO HCNWO Homeless Youth Project
+- name: Huck House
+  projects: []
+- name: Lighthouse Youth Services
+  projects:
+  - id: 16
+    name: LYS Mecum House Youth Crisis Shelter
+  - id: 18
+    name: LYS Sheakley Center for Youth
+  - id: 20
+    name: LYS HHS Street Outreach
+  - id: 19
+    name: LYS Youth Outreach Non-Homeless
+- name: Marion Goodwill Industries, Inc.
+  projects: []
+- name: Sojouners Care Network
+  projects: []
+- name: Summit County Health District
+  projects:
+  - id: 7
+    name: Family Promise ODH RRH
+  - id: 8
+    name: Harmony ODH Emergency Shelter (Harmony House)
+  - id: 9
+    name: Infant Vitality Project ODH TH (GJCF)
+  - id: 11
+    name: Street Outreach Services ODH (Shelter Care)
+  - id: 10
+    name: Lavender Landing LGBTQ Youth ODH HP (CANAPI)
+  - id: 6
+    name: Central Intake ODH HP (UWSM)
+- name: The Center for Healthy Families
+  projects:
+  - id: 33
+    name: Healthy Families Housing
+- name: The Trumbull County Health Department
+  projects: []
+- name: A Place for Me (YWCA of Greater Cleveland)
+  projects:
+  - id: 15
+    name: A Place 4 Me - ODH
+- name: Zepf Center
+  projects:
+  - id: 21
+    name: ES Zepf Safety Net - Shelter
+  - id: 22
+    name: SO Zepf Safety Net - Street Outreach RHY

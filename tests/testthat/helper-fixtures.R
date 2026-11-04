@@ -222,3 +222,52 @@ make_fixture_dm <- function() {
     ethnicity = ethnicity
   )
 }
+
+
+#' Write YAML text to a temporary file
+#'
+#' @param text (String) YAML content.
+#' @param env (Environment) Environment whose exit deletes the file.
+#'
+#' @return (String) Path to the temporary file.
+#' @noRd
+write_fixture_yaml <- function(text, env = parent.frame()) {
+  file <- withr::local_tempfile(
+    fileext = ".yml",
+    .local_envir = env
+  )
+  writeLines(
+    text = text,
+    con = file
+  )
+  file
+}
+
+
+#' Build the parsed config used by tests
+#'
+#' @description Grantee A maps to projects 1 and 2. The second grantee has a
+#'   name with punctuation, a project whose label no longer matches the data
+#'   (project 4), and a project ID that does not exist (99).
+#'
+#' @return (List) Output of [read_config()].
+#' @noRd
+make_fixture_config <- function() {
+  file <- write_fixture_yaml(
+    text = c(
+      "period:",
+      "  start: 2026-07-01",
+      "  end: 2026-09-30",
+      "grantees:",
+      "  - name: Grantee A",
+      "    projects:",
+      "      - {id: 1, name: Project A}",
+      "      - {id: 2, name: Project B}",
+      "  - name: Family & Community Services, Inc.",
+      "    projects:",
+      "      - {id: 4, name: Project D (old name)}",
+      "      - {id: 99, name: Ghost}"
+    )
+  )
+  read_config(file = file)
+}
