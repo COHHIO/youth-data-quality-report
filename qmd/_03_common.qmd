@@ -10,171 +10,378 @@ This section analyses data stored in the following files:
 
 Throughout the section, `Disabilities.csv`, `EmploymentEducation.csv`, `HealthAndDV.csv` and `IncomeBenefits.csv` are collectively referred to as *program-specific data files*.
 
-Every enrollment that started in the period must have a record collected at project start in each program-specific data file, and every exit in the period must have a record collected at project exit. A client who is missing that record is counted as a *Missing data record* non-response in the charts and tables below. Each subsection starts with a data record match check that counts the enrollments and exits without a record. Records whose enrollment does not exist in `Enrollment.csv` cannot be attributed to a grantee and are only reported for All Grantees.
+Each program-specific data file must hold a record collected at project start for every enrollment in the period that is required to answer one of its data elements, and a record collected at project exit for every such exit. Most of these elements are required only for heads of household and/or adults; disabilities and health insurance are required for all clients, and domestic violence is collected at project start only. A client who is required to answer but has no record in the file is counted as *Data not collected* in the data element tables of this section. The table below shows how many required clients had no record at all in each file, which means the whole assessment was not entered, as opposed to a record with an answer left blank.
+
+```{r}
+#| label: tbl-checks-missing-records
+#| tbl-cap: "Data Quality Checks on Program-Specific Records"
+table_checks(
+    checks = checks,
+    area = "Missing records"
+)
+```
 
 #### Common Program Specific Data Elements
 
 ##### Income, Benefits and Insurance
 
-Data record match check results for `IncomeBenefits.csv` are shown below:
+###### Income from Any Source
 
-```{r checks-income-benefits-record-match}
-#| results: asis
-cat(
-  show_checks(
-    checks = checks,
-    area = "Record match",
-    element = c("income", "benefits")
-  )
+`r describe_element(registry = registry, element = "income_from_any_source", responses = report_data$responses)`
+
+```{r}
+#| label: fig-income
+#| fig-cap: !expr caption_element(registry = registry, element = "income_from_any_source", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "income_from_any_source")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "income_from_any_source"
 )
 ```
 
-###### Income from Any Source
-
-`r describe_element(registry = registry, element = "income_from_any_source")`
-
-```{r show-income}
-show_element(report_data = report_data, element = "income_from_any_source")
+```{r}
+#| label: tbl-income
+#| tbl-cap: !expr caption_element(registry = registry, element = "income_from_any_source")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "income_from_any_source"
+)
 ```
+
+`r describe_missing_responses(responses = report_data$responses, element = "income_from_any_source")`
 
 The following additional checks compare the income from any source answer with the individual income sources and the total monthly income reported by clients with a record:
 
-```{r checks-income}
-#| results: asis
-cat(show_checks(checks = checks, area = "Income"))
+```{r}
+#| label: tbl-checks-income
+#| tbl-cap: "Data Quality Checks on Income from Any Source"
+table_checks(
+  checks = checks,
+  area = "Income"
+)
 ```
 
 ###### Non-Cash Benefits from Any Source
 
-`r describe_element(registry = registry, element = "benefits_from_any_source")`
+`r describe_element(registry = registry, element = "benefits_from_any_source", responses = report_data$responses)`
 
-```{r show-benefits}
-show_element(report_data = report_data, element = "benefits_from_any_source")
+```{r}
+#| label: fig-benefits
+#| fig-cap: !expr caption_element(registry = registry, element = "benefits_from_any_source", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "benefits_from_any_source")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "benefits_from_any_source"
+)
 ```
+
+```{r}
+#| label: tbl-benefits
+#| tbl-cap: !expr caption_element(registry = registry, element = "benefits_from_any_source")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "benefits_from_any_source"
+)
+```
+
+`r describe_missing_responses(responses = report_data$responses, element = "benefits_from_any_source")`
 
 The following additional checks compare the benefits from any source answer with the individual benefit sources:
 
-```{r checks-benefits}
-#| results: asis
-cat(show_checks(checks = checks, area = "Benefits"))
+```{r}
+#| label: tbl-checks-benefits
+#| tbl-cap: "Data Quality Checks on Non-Cash Benefits from Any Source"
+table_checks(
+  checks = checks,
+  area = "Benefits"
+)
 ```
 
 ###### Health Insurance from Any Source
 
-`r describe_element(registry = registry, element = "insurance_from_any_source")`
+`r describe_element(registry = registry, element = "insurance_from_any_source", responses = report_data$responses)`
 
-```{r show-insurance}
-show_element(report_data = report_data, element = "insurance_from_any_source")
+```{r}
+#| label: fig-insurance
+#| fig-cap: !expr caption_element(registry = registry, element = "insurance_from_any_source", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "insurance_from_any_source")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "insurance_from_any_source"
+)
 ```
+
+```{r}
+#| label: tbl-insurance
+#| tbl-cap: !expr caption_element(registry = registry, element = "insurance_from_any_source")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "insurance_from_any_source"
+)
+```
+
+`r describe_missing_responses(responses = report_data$responses, element = "insurance_from_any_source")`
 
 The following additional checks compare the health insurance from any source answer with the individual insurance sources:
 
-```{r checks-insurance}
-#| results: asis
-cat(show_checks(checks = checks, area = "Health Insurance"))
+```{r}
+#| label: tbl-checks-insurance
+#| tbl-cap: "Data Quality Checks on Health Insurance"
+table_checks(
+  checks = checks,
+  area = "Health Insurance"
+)
 ```
 
 ##### Health Conditions and Disabilities
 
-Data record match check results for `Disabilities.csv` are shown below:
+###### Physical Disability
 
-```{r checks-disabilities-record-match}
-#| results: asis
-cat(
-  show_checks(
-    checks = checks,
-    area = "Record match",
-    element = "disabilities"
-  )
+`r describe_element(registry = registry, element = "physical_disability", responses = report_data$responses)`
+
+```{r}
+#| label: fig-physical-disability
+#| fig-cap: !expr caption_element(registry = registry, element = "physical_disability", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "physical_disability")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "physical_disability"
 )
 ```
 
-###### Physical Disability
-
-`r describe_element(registry = registry, element = "physical_disability")`
-
-```{r show-physical-disability}
-show_element(report_data = report_data, element = "physical_disability")
+```{r}
+#| label: tbl-physical-disability
+#| tbl-cap: !expr caption_element(registry = registry, element = "physical_disability")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "physical_disability"
+)
 ```
+
+`r describe_missing_responses(responses = report_data$responses, element = "physical_disability")`
 
 ###### Developmental Disability
 
-`r describe_element(registry = registry, element = "developmental_disability")`
+`r describe_element(registry = registry, element = "developmental_disability", responses = report_data$responses)`
 
-```{r show-developmental-disability}
-show_element(report_data = report_data, element = "developmental_disability")
-```
-
-###### Chronic Health Condition
-
-`r describe_element(registry = registry, element = "chronic_health_condition")`
-
-```{r show-chronic-health-condition}
-show_element(report_data = report_data, element = "chronic_health_condition")
-```
-
-###### HIV/AIDS
-
-`r describe_element(registry = registry, element = "hiv_aids")`
-
-```{r show-hiv-aids}
-show_element(report_data = report_data, element = "hiv_aids")
-```
-
-###### Mental Health Disorder
-
-`r describe_element(registry = registry, element = "mental_health_disorder")`
-
-```{r show-mental-health-disorder}
-show_element(report_data = report_data, element = "mental_health_disorder")
-```
-
-###### Substance Use Disorder
-
-`r describe_element(registry = registry, element = "substance_use_disorder")`
-
-```{r show-substance-use-disorder}
-show_element(report_data = report_data, element = "substance_use_disorder")
-```
-
-##### Domestic Violence
-
-Data record match check results for domestic violence records in `HealthAndDV.csv` are shown below:
-
-```{r checks-domestic-violence-record-match}
-#| results: asis
-cat(
-  show_checks(
-    checks = checks,
-    area = "Record match",
-    element = "domestic_violence"
-  )
+```{r}
+#| label: fig-developmental-disability
+#| fig-cap: !expr caption_element(registry = registry, element = "developmental_disability", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "developmental_disability")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "developmental_disability"
 )
 ```
 
+```{r}
+#| label: tbl-developmental-disability
+#| tbl-cap: !expr caption_element(registry = registry, element = "developmental_disability")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "developmental_disability"
+)
+```
+
+`r describe_missing_responses(responses = report_data$responses, element = "developmental_disability")`
+
+###### Chronic Health Condition
+
+`r describe_element(registry = registry, element = "chronic_health_condition", responses = report_data$responses)`
+
+```{r}
+#| label: fig-chronic-health-condition
+#| fig-cap: !expr caption_element(registry = registry, element = "chronic_health_condition", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "chronic_health_condition")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "chronic_health_condition"
+)
+```
+
+```{r}
+#| label: tbl-chronic-health-condition
+#| tbl-cap: !expr caption_element(registry = registry, element = "chronic_health_condition")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "chronic_health_condition"
+)
+```
+
+`r describe_missing_responses(responses = report_data$responses, element = "chronic_health_condition")`
+
+###### HIV/AIDS
+
+`r describe_element(registry = registry, element = "hiv_aids", responses = report_data$responses)`
+
+```{r}
+#| label: fig-hiv-aids
+#| fig-cap: !expr caption_element(registry = registry, element = "hiv_aids", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "hiv_aids")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "hiv_aids"
+)
+```
+
+```{r}
+#| label: tbl-hiv-aids
+#| tbl-cap: !expr caption_element(registry = registry, element = "hiv_aids")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "hiv_aids"
+)
+```
+
+`r describe_missing_responses(responses = report_data$responses, element = "hiv_aids")`
+
+###### Mental Health Disorder
+
+`r describe_element(registry = registry, element = "mental_health_disorder", responses = report_data$responses)`
+
+```{r}
+#| label: fig-mental-health-disorder
+#| fig-cap: !expr caption_element(registry = registry, element = "mental_health_disorder", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "mental_health_disorder")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "mental_health_disorder"
+)
+```
+
+```{r}
+#| label: tbl-mental-health-disorder
+#| tbl-cap: !expr caption_element(registry = registry, element = "mental_health_disorder")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "mental_health_disorder"
+)
+```
+
+`r describe_missing_responses(responses = report_data$responses, element = "mental_health_disorder")`
+
+###### Substance Use Disorder
+
+`r describe_element(registry = registry, element = "substance_use_disorder", responses = report_data$responses)`
+
+```{r}
+#| label: fig-substance-use-disorder
+#| fig-cap: !expr caption_element(registry = registry, element = "substance_use_disorder", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "substance_use_disorder")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "substance_use_disorder"
+)
+```
+
+```{r}
+#| label: tbl-substance-use-disorder
+#| tbl-cap: !expr caption_element(registry = registry, element = "substance_use_disorder")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "substance_use_disorder"
+)
+```
+
+`r describe_missing_responses(responses = report_data$responses, element = "substance_use_disorder")`
+
+##### Domestic Violence
+
 ###### Domestic Violence Survivor
 
-`r describe_element(registry = registry, element = "domestic_violence_survivor")`
+`r describe_element(registry = registry, element = "domestic_violence_survivor", responses = report_data$responses)`
 
-```{r show-domestic-violence-survivor}
-show_element(
-  report_data = report_data,
+```{r}
+#| label: fig-domestic-violence-survivor
+#| fig-cap: !expr caption_element(registry = registry, element = "domestic_violence_survivor", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "domestic_violence_survivor")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
   element = "domestic_violence_survivor"
 )
 ```
 
+```{r}
+#| label: tbl-domestic-violence-survivor
+#| tbl-cap: !expr caption_element(registry = registry, element = "domestic_violence_survivor")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "domestic_violence_survivor"
+)
+```
+
+`r describe_missing_responses(responses = report_data$responses, element = "domestic_violence_survivor")`
+
 ###### When Occurred
 
-`r describe_element(registry = registry, element = "when_occurred")`
+`r describe_element(registry = registry, element = "when_occurred", responses = report_data$responses)`
 
-```{r show-when-occurred}
-show_element(report_data = report_data, element = "when_occurred")
+```{r}
+#| label: fig-when-occurred
+#| fig-cap: !expr caption_element(registry = registry, element = "when_occurred", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "when_occurred")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "when_occurred"
+)
 ```
+
+```{r}
+#| label: tbl-when-occurred
+#| tbl-cap: !expr caption_element(registry = registry, element = "when_occurred")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "when_occurred"
+)
+```
+
+`r describe_missing_responses(responses = report_data$responses, element = "when_occurred")`
 
 ###### Currently Fleeing
 
-`r describe_element(registry = registry, element = "currently_fleeing")`
+`r describe_element(registry = registry, element = "currently_fleeing", responses = report_data$responses)`
 
-```{r show-currently-fleeing}
-show_element(report_data = report_data, element = "currently_fleeing")
+```{r}
+#| label: fig-currently-fleeing
+#| fig-cap: !expr caption_element(registry = registry, element = "currently_fleeing", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "currently_fleeing")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "currently_fleeing"
+)
 ```
+
+```{r}
+#| label: tbl-currently-fleeing
+#| tbl-cap: !expr caption_element(registry = registry, element = "currently_fleeing")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "currently_fleeing"
+)
+```
+
+`r describe_missing_responses(responses = report_data$responses, element = "currently_fleeing")`

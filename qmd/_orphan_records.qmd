@@ -1,0 +1,9 @@
+```{r}
+#| label: tbl-checks-orphan-records
+#| tbl-cap: "Data Quality Checks on Records Without an Enrollment"
+table_checks(
+    checks = checks,
+    area = "Orphan records",
+    element = NA
+)
+```

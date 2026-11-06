@@ -10,6 +10,7 @@ fixture_check_inputs <- function(dm = make_fixture_dm()) {
       dm = dm,
       population = population
     ),
+    registry = create_element_registry(),
     period = make_fixture_period()
   )
 }
@@ -64,14 +65,59 @@ test_that("services flags enrollments", {
   expect_equal(nrow(services), 3)
 })
 
-test_that("duplicates are listed with their project", {
-  duplicates <- fixture_check_inputs()$duplicates
+fixture_dm_with_services <- function() {
+  dm <- make_fixture_dm()
+  dm$services <- tibble::tribble(
+    ~enrollment_id , ~personal_id , ~organization_id , ~date_provided        , ~type_provided    ,
+    "E1"           , "P1"         , 10L              , as.Date("2026-07-15") , "Case management" ,
+    "E1"           , "P1"         , 10L              , as.Date("2026-07-01") , "Case management" ,
+    "E3"           , "P3"         , 20L              , as.Date("2026-07-20") , "Case management" ,
+    "E4"           , "P4"         , 10L              , as.Date("2026-06-01") , "Case management" ,
+    "E4"           , "P4"         , 10L              , as.Date("2026-08-01") , "Case management"
+  )
+  dm
+}
 
-  expect_equal(nrow(duplicates), 1)
-  expect_equal(duplicates$source, "income")
-  expect_equal(duplicates$stage, "entry")
-  expect_equal(duplicates$enrollment_id, "E1")
-  expect_equal(duplicates$project_id, "1")
+test_that("services only count when dated within the enrollment", {
+  services <- fixture_check_inputs(dm = fixture_dm_with_services())$services
+  row <- function(stage_value, id) {
+    dplyr::filter(
+      services,
+      stage == stage_value,
+      enrollment_id == id
+    )
+  }
+
+  expect_equal(row("entry", "E1")$has_service, "Yes")
+  expect_equal(row("entry", "E1")$n_before_entry, 1)
+  expect_equal(row("entry", "E1")$n_after_exit, 0)
+  expect_equal(row("entry", "E3")$has_service, "No")
+  expect_equal(row("entry", "E3")$n_before_entry, 1)
+  expect_equal(row("exit", "E4")$has_service, "Yes")
+  expect_equal(row("exit", "E4")$n_before_entry, 0)
+  expect_equal(row("exit", "E4")$n_after_exit, 1)
+})
+
+test_that("safe_exit pairs the safe exit answers with the destination", {
+  safe_exit <- fixture_check_inputs()$safe_exit
+
+  expect_equal(safe_exit$enrollment_id, "E4")
+  expect_equal(safe_exit$destination, "Rental")
+  expect_equal(safe_exit$destination_safe_client, "Yes")
+  expect_equal(safe_exit$destination_safe_worker, "Yes")
+})
+
+test_that("pregnancy pairs pregnancy status with sex at each stage", {
+  pregnancy <- fixture_check_inputs()$pregnancy
+  e1 <- dplyr::filter(
+    pregnancy,
+    stage == "entry",
+    enrollment_id == "E1"
+  )
+
+  expect_equal(e1$pregnancy_status, "No")
+  expect_equal(e1$sex, "Female")
+  expect_setequal(pregnancy$stage, c("entry", "exit"))
 })
 
 test_that("orphan records are found", {
@@ -81,26 +127,6 @@ test_that("orphan records are found", {
   expect_equal(
     paste(orphans$source, orphans$enrollment_id, sep = "/"),
     c("exit/E9", "income/E8")
-  )
-})
-
-test_that("record_match flags missing records", {
-  income_entry <- fixture_check_inputs()$record_match |>
-    dplyr::filter(
-      source == "income",
-      stage == "entry"
-    )
-
-  expect_equal(nrow(income_entry), 4)
-  expect_setequal(
-    income_entry$enrollment_id[!income_entry$has_record],
-    c("E2", "E3", "E5")
-  )
-  expect_false(
-    any(
-      fixture_check_inputs()$record_match$source == "domestic_violence" &
-        fixture_check_inputs()$record_match$stage == "exit"
-    )
   )
 })
 
@@ -123,4 +149,61 @@ test_that("enrollment_client and ethnicity carry project ids", {
       names(inputs$enrollment_client)
   ))
   expect_true("project_id" %in% names(inputs$ethnicity))
+})
+
+test_that("ethnicity_selections lists each category once per entry", {
+  selections <- fixture_check_inputs()$ethnicity_selections
+
+  expect_equal(
+    selections |>
+      dplyr::arrange(enrollment_id) |>
+      dplyr::mutate(ethnicity = as.character(ethnicity)) |>
+      dplyr::select(enrollment_id, ethnicity),
+    tibble::tibble(
+      enrollment_id = c("E1", "E2"),
+      ethnicity = c("White", "Asian")
+    )
+  )
+  expect_true("project_id" %in% names(selections))
+  expect_false("Data not collected" %in% levels(selections$ethnicity))
+})
+
+test_that("ethnicity_selections keeps every factor level", {
+  dm <- make_fixture_dm()
+  dm$ethnicity$ethnicity <- factor(
+    dm$ethnicity$ethnicity,
+    levels = c("Data not collected", "White", "Asian", "Black")
+  )
+  selections <- build_ethnicity_selections_input(
+    dm = dm,
+    population = build_population(
+      dm = dm,
+      period = make_fixture_period()
+    )
+  )
+
+  expect_equal(levels(selections$ethnicity), c("White", "Asian", "Black"))
+})
+
+test_that("missing_records lists required clients per file and stage", {
+  missing_records <- fixture_check_inputs()$missing_records
+  ids <- function(file_value, stage_value, has_record_value) {
+    missing_records |>
+      dplyr::filter(
+        file == file_value,
+        stage == stage_value,
+        has_record == has_record_value
+      ) |>
+      dplyr::pull(enrollment_id) |>
+      sort()
+  }
+
+  # Health insurance makes every client required in IncomeBenefits.csv
+  expect_equal(ids("IncomeBenefits.csv", "entry", FALSE), c("E3", "E5"))
+  expect_equal(ids("IncomeBenefits.csv", "entry", TRUE), c("E1", "E2"))
+  # Only heads of household and/or adults are required in the others
+  expect_equal(ids("EmploymentEducation.csv", "entry", FALSE), "E3")
+  # A domestic violence record counts for HealthAndDV.csv
+  expect_equal(ids("HealthAndDV.csv", "entry", FALSE), character())
+  expect_equal(ids("HealthAndDV.csv", "exit", FALSE), "E4")
 })

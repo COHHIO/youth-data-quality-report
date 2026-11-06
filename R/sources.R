@@ -11,8 +11,7 @@
 #'
 #' @return (List) Named list of data frames: `enrollment_client`,
 #'   `ethnicity`, `disabilities`, `exit`, `income`, `benefits`, `education`,
-#'   `employment`, `health`, and `domestic_violence`. Each carries an
-#'   `n_duplicates` attribute (see [keep_latest_record()]).
+#'   `employment`, `health`, and `domestic_violence`.
 build_sources <- function(dm, population) {
   list(
     enrollment_client = prep_enrollment_client(dm = dm),
@@ -36,38 +35,20 @@ build_sources <- function(dm, population) {
 #'
 #' @description HMIS exports occasionally hold more than one record for the
 #'   same enrollment and collection stage. The report keeps the latest by
-#'   `date_updated` (the files carry no information date) and records how
-#'   many were dropped, so the duplicates surface as a check rather than
-#'   being silently hidden.
+#'   `date_updated` (the files carry no information date).
 #'
 #' @param data (Data frame) A source with a `stage` column and, optionally,
 #'   `date_updated`.
 #' @param by (Character) Columns that identify one record.
 #'
-#' @return (Data frame) `data` with one row per `by`. Its `n_duplicates`
-#'   attribute is a named integer vector, `entry` and `exit`, of the rows
-#'   dropped per stage, and its `dropped` attribute holds the ID columns and
-#'   `stage` of each dropped row, so the duplicates can be attributed to a
-#'   project and period in [build_check_inputs()].
+#' @return (Data frame) `data` with one row per `by`.
 keep_latest_record <- function(data, by) {
   if ("date_updated" %in% names(data)) {
     data <- dplyr::arrange(data, dplyr::desc(date_updated))
   }
 
   is_duplicate <- duplicated(dplyr::select(data, dplyr::all_of(by)))
-  latest <- data[!is_duplicate, ]
-
-  n_duplicates <- purrr::map_int(
-    c(entry = "entry", exit = "exit"),
-    function(stage_value) {
-      sum(data$stage == stage_value) - sum(latest$stage == stage_value)
-    }
-  )
-
-  attr(latest, "n_duplicates") <- n_duplicates
-  attr(latest, "dropped") <- data[is_duplicate, ] |>
-    dplyr::select(dplyr::all_of(id_columns()), stage)
-  latest
+  data[!is_duplicate, ]
 }
 
 
@@ -104,8 +85,7 @@ map_collection_stage <- function(data) {
 #'
 #' @param data (Data frame) A program-specific `dm` table.
 #'
-#' @return (Data frame) One row per enrollment and stage. See
-#'   [keep_latest_record()] for the `n_duplicates` attribute.
+#' @return (Data frame) One row per enrollment and stage.
 prep_program_specific <- function(data) {
   data |>
     map_collection_stage() |>
@@ -116,8 +96,8 @@ prep_program_specific <- function(data) {
 #' Prepare the enrollment and client data
 #'
 #' @description Joins each enrollment to its client record. The universal
-#'   data elements (SSN, date of birth, veteran status, relationship to head
-#'   of household, living situation at entry) and some RHY elements live
+#'   data elements (SSN, date of birth, sex, veteran status, relationship to
+#'   head of household, living situation at entry) and some RHY elements live
 #'   here. All are collected at entry.
 #'
 #'   Adds `age` at entry, `age_grouped` (`"Data not collected"` when the date
@@ -138,7 +118,8 @@ prep_enrollment_client <- function(dm) {
           dob,
           ssn,
           ssn_data_quality,
-          veteran_status
+          veteran_status,
+          sex
         ),
       by = c("personal_id", "organization_id")
     ) |>
@@ -155,7 +136,11 @@ prep_enrollment_client <- function(dm) {
         age >= 6 ~ "6-13",
         age >= 0 ~ "0-5",
         .default = "Data not collected"
-      ),
+      ) |>
+        # A factor, so the detail chart lists the age groups in age order
+        factor(
+          levels = c("0-5", "6-13", "14-17", "18-24", "25+", "Data not collected")
+        ),
       ssn_length = dplyr::case_when(
         is.na(ssn) | ssn == "Data not collected" ~ "No Digits",
         stringr::str_length(ssn) / 4 == 9 ~ "9 Digits",
@@ -172,7 +157,7 @@ prep_enrollment_client <- function(dm) {
 #'   not per enrollment. Selections are counted per client and attached to
 #'   each entry in the period. A client has a valid response when at least
 #'   one selection is not *Data not collected*. Clients with no ethnicity
-#'   record at all are left out, so they appear as a missing data record.
+#'   record at all are left out, so they appear as *Data not collected*.
 #'
 #' @inheritParams build_sources
 #' @param entries (Data frame) `entries` from [build_population()].
@@ -198,7 +183,7 @@ prep_ethnicity <- function(dm, entries) {
       stage = "entry",
       has_valid_selection = dplyr::if_else(
         n_ethnicities > 0,
-        response_label(),
+        ethnicity_response_label(),
         "Data not collected"
       )
     ) |>
@@ -268,8 +253,6 @@ prep_disabilities <- function(dm) {
       )
     )
 
-  attr(wide, "n_duplicates") <- attr(latest, "n_duplicates")
-  attr(wide, "dropped") <- attr(latest, "dropped")
   wide
 }
 

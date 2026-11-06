@@ -159,30 +159,3 @@ describe_report_scope <- function(grantee) {
     paste0("- ", grantee$projects$name, collapse = "\n")
   )
 }
-
-
-#' Show the detail chart and table of one element
-#'
-#' @description Used once per element in the report's detail sections:
-#'   prints the stacked bar chart and returns the count table, which the
-#'   chunk then renders below the chart.
-#'
-#' @param report_data (List) Output of [filter_report_data()].
-#' @param element (String) Element ID.
-#'
-#' @return (gt_tbl) The element's count table.
-show_element <- function(report_data, element) {
-  print(
-    plot_element_responses(
-      responses = report_data$responses,
-      registry = report_data$registry,
-      element = element
-    )
-  )
-
-  table_element_responses(
-    responses = report_data$responses,
-    registry = report_data$registry,
-    element = element
-  )
-}

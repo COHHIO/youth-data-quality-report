@@ -5,7 +5,9 @@
 check_areas <- function() {
   c(
     "Integrity",
-    "Record match",
+    "Exits",
+    "Orphan records",
+    "Missing records",
     "Race and Ethnicity",
     "SSN",
     "Date of Birth",
@@ -13,6 +15,8 @@ check_areas <- function() {
     "Income",
     "Benefits",
     "Health Insurance",
+    "Pregnancy Status",
+    "Safe and Appropriate Exit",
     "Services"
   )
 }
@@ -21,42 +25,40 @@ check_areas <- function() {
 #' Create one data quality check result
 #'
 #' @description Every check returns rows of the same shape, so one table
-#'   feeds both the summary scorecard ([table_checks()]) and the pass/fail
-#'   lists in the detail sections ([show_checks()]). A check passes when no
-#'   record is affected.
+#'   feeds every check table ([table_checks()]). A check passes when
+#'   no record is affected. A check run at both project start and project
+#'   exit returns one row per stage under the same name, so the check table
+#'   shows it as one row with a column per stage; the name must therefore
+#'   explain the check without the stage.
 #'
 #' @param area (String) Report area, one of the areas in `check_areas()`.
-#' @param check (String) Short name of the check, shown in the scorecard.
+#' @param check (String) Plain-language name of the check, shown as its row
+#'   in the check table.
 #' @param n_affected (Numeric) Records that fail the check.
 #' @param n_total (Numeric) Records the check looked at, or `NA`.
-#' @param pass_message (String) Message when the check passes. A
-#'   [cli::pluralize()] template that may use `{n_affected}` and `{n_total}`.
-#' @param fail_message (String) Message when the check fails, same rules.
 #' @param element (String) Element ID or source the check belongs to, or
 #'   `NA`.
+#' @param stage (String) `"entry"` or `"exit"` for a check run per stage,
+#'   or `NA`.
 #'
-#' @return (Data frame) One row with `area`, `element`, `check`,
-#'   `n_affected`, `n_total`, `status` (`"pass"` or `"fail"`), and `message`.
+#' @return (Data frame) One row with `area`, `element`, `stage`, `check`,
+#'   `n_affected`, `n_total`, and `status` (`"pass"` or `"fail"`).
 new_check <- function(
   area,
   check,
   n_affected,
   n_total,
-  pass_message,
-  fail_message,
-  element = NA_character_
+  element = NA_character_,
+  stage = NA_character_
 ) {
-  status <- if (n_affected == 0) "pass" else "fail"
-  template <- if (status == "pass") pass_message else fail_message
-
   tibble::tibble(
     area = area,
     element = element,
-    check = check,
+    stage = stage,
+    check = as.character(check),
     n_affected = n_affected,
     n_total = n_total,
-    status = status,
-    message = as.character(cli::pluralize(template))
+    status = if (n_affected == 0) "pass" else "fail"
   )
 }
 
@@ -74,15 +76,18 @@ run_checks <- function(report_data) {
   checks <- list(
     check_duplicate_enrollments,
     check_household_heads,
-    check_duplicate_records,
-    check_missing_records,
+    check_exit_dates,
     check_orphan_records,
+    check_missing_records,
     check_ethnicity_consistency,
     check_ssn_consistency,
     check_age_range,
     check_hoh_age,
     check_any_source_consistency,
-    check_services_provided
+    check_pregnancy_sex,
+    check_safe_exit_destination,
+    check_services_provided,
+    check_services_outside_enrollment
   ) |>
     purrr::map(function(check_function) {
       check_function(report_data = report_data)
@@ -90,28 +95,6 @@ run_checks <- function(report_data) {
     purrr::list_rbind()
 
   dplyr::arrange(checks, match(area, check_areas()))
-}
-
-
-#' Format check results as a Markdown list
-#'
-#' @param checks (Data frame) Output of [run_checks()].
-#' @param area (String) Area to show.
-#' @param element (String) Optional element or source to restrict to.
-#'
-#' @return (String) One line per check with a pass or fail mark, for a
-#'   `results: asis` chunk. Empty when nothing matches.
-show_checks <- function(checks, area, element = NULL) {
-  area_value <- area
-  rows <- dplyr::filter(checks, area == area_value)
-
-  if (!is.null(element)) {
-    element_value <- element
-    rows <- dplyr::filter(rows, element %in% element_value)
-  }
-
-  marks <- dplyr::if_else(rows$status == "pass", "✅ ", "❌ ")
-  paste0(marks, rows$message, collapse = "  \n")
 }
 
 
@@ -132,9 +115,7 @@ check_duplicate_enrollments <- function(report_data) {
     area = "Integrity",
     check = "Duplicated enrollment IDs",
     n_affected = n_affected,
-    n_total = n_total,
-    pass_message = "There are no duplicated enrollment IDs.",
-    fail_message = "{n_affected} enrollment ID{?s} {?appears/appear} more than once."
+    n_total = n_total
   )
 }
 
@@ -160,94 +141,35 @@ check_household_heads <- function(report_data) {
       area = "Integrity",
       check = "Households with no head of household",
       n_affected = n_without,
-      n_total = n_total,
-      pass_message = "All households have a head of household.",
-      fail_message = "{n_affected} household{?s} {?has/have} no head of household."
+      n_total = n_total
     ),
     new_check(
       area = "Integrity",
       check = "Households with more than one head of household",
       n_affected = n_multiple,
-      n_total = n_total,
-      pass_message = "No household has more than one head of household.",
-      fail_message = "{n_affected} household{?s} {?has/have} more than one head of household."
+      n_total = n_total
     )
   )
 }
 
 
-#' Report duplicate data records dropped during preparation
+#' Check for exits dated before their enrollment's entry
 #'
-#' @description Where a file holds more than one record for the same
-#'   enrollment and stage, [keep_latest_record()] keeps the latest. Counts
-#'   only duplicates of the grantee's enrollments and exits in the period.
-#'   One row per source, adding the entry and exit stages together.
+#' @description Shown with the exits paragraph of the report introduction,
+#'   in the *Data Quality Checks on Exits* table.
 #'
 #' @inheritParams run_checks
 #'
-#' @return (Data frame) One row from [new_check()] per source.
-check_duplicate_records <- function(report_data) {
-  duplicates <- report_data$check_inputs$duplicates
+#' @return (Data frame) One row from [new_check()].
+check_exit_dates <- function(report_data) {
+  exit_dates <- report_data$check_inputs$exit_dates
 
-  purrr::map(
-    names(source_labels()),
-    function(source) {
-      label <- source_label(source = source)
-      n_affected <- sum(duplicates$source == source)
-      new_check(
-        area = "Integrity",
-        check = glue::glue("Duplicate {label} records"),
-        n_affected = n_affected,
-        n_total = NA_real_,
-        pass_message = glue::glue("There are no duplicate {label} records."),
-        fail_message = glue::glue(
-          "{{n_affected}} duplicate {label} record{{?s}} {{?was/were}} ",
-          "dropped, keeping the most recently updated."
-        ),
-        element = source
-      )
-    }
-  ) |>
-    purrr::list_rbind()
-}
-
-
-#' Check that every enrollment and exit has a program-specific record
-#'
-#' @inheritParams run_checks
-#'
-#' @return (Data frame) One row from [new_check()] per source and stage.
-check_missing_records <- function(report_data) {
-  counts <- report_data$check_inputs$record_match |>
-    dplyr::summarise(
-      n_affected = sum(!has_record),
-      n_total = dplyr::n(),
-      .by = c(source, stage)
-    )
-
-  purrr::pmap(
-    counts,
-    function(source, stage, n_affected, n_total) {
-      label <- source_label(source = source)
-      article <- if (stringr::str_detect(label, "^[aeiou]")) "an" else "a"
-      population <- if (stage == "entry") "Enrollments" else "Exits"
-      new_check(
-        area = "Record match",
-        check = glue::glue("{population} without {article} {label} record"),
-        n_affected = n_affected,
-        n_total = n_total,
-        pass_message = glue::glue(
-          "All {tolower(population)} have {article} {label} record."
-        ),
-        fail_message = glue::glue(
-          "{{n_affected}} of {{n_total}} {tolower(population)} ",
-          "{{cli::qty(n_affected)}}{{?is/are}} missing {article} {label} record."
-        ),
-        element = source
-      )
-    }
-  ) |>
-    purrr::list_rbind()
+  new_check(
+    area = "Exits",
+    check = "Exits dated before the enrollment's entry date",
+    n_affected = sum(exit_dates$exit_date < exit_dates$entry_date),
+    n_total = nrow(exit_dates)
+  )
 }
 
 
@@ -255,7 +177,9 @@ check_missing_records <- function(report_data) {
 #'
 #' @description Orphan records cannot be attributed to a project, so they
 #'   are only available in the "All Grantees" report. In grantee reports
-#'   `check_inputs$orphan_records` is `NULL` and this returns no rows.
+#'   `check_inputs$orphan_records` is `NULL` and this returns no rows. The
+#'   exits row joins the other exit checks (area `"Exits"`); the
+#'   program-specific records row has its own area, `"Orphan records"`.
 #'
 #' @inheritParams run_checks
 #'
@@ -266,12 +190,10 @@ check_orphan_records <- function(report_data) {
   if (is.null(orphans)) {
     return(
       new_check(
-        area = "Integrity",
+        area = "Exits",
         check = "",
         n_affected = 0,
-        n_total = NA_real_,
-        pass_message = "",
-        fail_message = ""
+        n_total = NA_real_
       )[0, ]
     )
   }
@@ -281,22 +203,53 @@ check_orphan_records <- function(report_data) {
 
   dplyr::bind_rows(
     new_check(
-      area = "Integrity",
+      area = "Exits",
       check = "Exits without an enrollment",
       n_affected = n_exits,
-      n_total = NA_real_,
-      pass_message = "All exits are associated with an enrollment.",
-      fail_message = "{n_affected} exit{?s} {?is/are} not associated with an enrollment."
+      n_total = NA_real_
     ),
     new_check(
-      area = "Record match",
-      check = "Data records without an enrollment",
+      area = "Orphan records",
+      check = "Program-specific data records without an enrollment",
       n_affected = n_records,
-      n_total = NA_real_,
-      pass_message = "All program-specific data records updated in the period match an enrollment.",
-      fail_message = "{n_affected} program-specific data record{?s} updated in the period {?does/do} not match an enrollment."
+      n_total = NA_real_
     )
   )
+}
+
+
+#' Check for required clients with no record in a program-specific file
+#'
+#' @description One row per file and stage, in the *Data Quality Checks on
+#'   Program-Specific Records* table of the Program Specific Data Elements
+#'   introduction. The clients counted are already in the *Data not
+#'   collected* counts of the file's response tables; this shows how many
+#'   had no record at all, meaning the whole assessment was not entered,
+#'   as opposed to a record with an answer left blank.
+#'
+#' @inheritParams run_checks
+#'
+#' @return (Data frame) Rows from [new_check()], one per file and stage.
+check_missing_records <- function(report_data) {
+  missing_records <- report_data$check_inputs$missing_records
+
+  missing_records |>
+    dplyr::summarise(
+      n_affected = sum(!has_record),
+      n_total = dplyr::n(),
+      .by = c(file, stage)
+    ) |>
+    purrr::pmap(function(file, stage, n_affected, n_total) {
+      new_check(
+        area = "Missing records",
+        check = glue::glue("Required clients with no record in {file}"),
+        n_affected = n_affected,
+        n_total = n_total,
+        element = file,
+        stage = stage
+      )
+    }) |>
+    purrr::list_rbind()
 }
 
 
@@ -314,11 +267,9 @@ check_ethnicity_consistency <- function(report_data) {
 
   new_check(
     area = "Race and Ethnicity",
-    check = "Data not collected selected with other values",
+    check = "Data not collected selected alongside other values",
     n_affected = n_affected,
     n_total = nrow(ethnicity),
-    pass_message = "No records have Data not collected alongside other race and ethnicity values.",
-    fail_message = "{n_affected} record{?s} {?has/have} Data not collected alongside other race and ethnicity values.",
     element = "race_and_ethnicity"
   )
 }
@@ -326,29 +277,24 @@ check_ethnicity_consistency <- function(report_data) {
 
 #' Check SSN data quality against the SSN recorded
 #'
-#' @description A *Full SSN reported* needs nine digits, and a
-#'   non-response needs no digits.
+#' @description Each SSN Data Quality value expects a number of digits
+#'   (see [ssn_expected_length()]); the same mismatches are highlighted in
+#'   [table_ssn_length()].
 #'
 #' @inheritParams run_checks
 #'
 #' @return (Data frame) One row from [new_check()].
 check_ssn_consistency <- function(report_data) {
   clients <- report_data$check_inputs$enrollment_client
-  inconsistent <- (clients$ssn_data_quality %in%
-    "Full SSN reported" &
-    clients$ssn_length != "9 Digits") |
-    (clients$ssn_data_quality %in%
-      standard_non_response_values() &
-      clients$ssn_length != "No Digits")
+  expected <- ssn_expected_length()[clients$ssn_data_quality]
+  inconsistent <- !is.na(expected) & clients$ssn_length != expected
   n_affected <- sum(inconsistent)
 
   new_check(
     area = "SSN",
-    check = "SSN data quality does not match the SSN recorded",
+    check = "SSN Data Quality Status does not match the expected SSN Length",
     n_affected = n_affected,
     n_total = nrow(clients),
-    pass_message = "SSN data quality matches the SSN recorded for all enrollments.",
-    fail_message = "{n_affected} enrollment{?s} {?has/have} an SSN data quality that does not match the SSN recorded.",
     element = "ssn"
   )
 }
@@ -361,15 +307,13 @@ check_ssn_consistency <- function(report_data) {
 #' @return (Data frame) One row from [new_check()].
 check_age_range <- function(report_data) {
   ages <- report_data$check_inputs$enrollment_client$age
-  n_affected <- sum(!is.na(ages) & (ages < 0 | ages > 100))
+  n_affected <- sum(!is.na(ages) & (ages < 0 | ages > 90))
 
   new_check(
     area = "Date of Birth",
-    check = "Age below 0 or above 100",
+    check = "Age at entry below 0 or above 90",
     n_affected = n_affected,
     n_total = sum(!is.na(ages)),
-    pass_message = "All ages at entry are between 0 and 100.",
-    fail_message = "{n_affected} client{?s} {?has/have} an age at entry below 0 or above 100.",
     element = "date_of_birth"
   )
 }
@@ -390,8 +334,6 @@ check_hoh_age <- function(report_data) {
     check = "Heads of household younger than 14",
     n_affected = n_affected,
     n_total = nrow(heads),
-    pass_message = "No head of household is younger than 14.",
-    fail_message = "{n_affected} head{?s} of household {?is/are} younger than 14.",
     element = "relationship_to_ho_h"
   )
 }
@@ -414,14 +356,14 @@ check_any_source_consistency <- function(report_data) {
   # fmt: skip
   rules <- tibble::tribble(
     ~area,              ~answer, ~flag,                          ~flag_value, ~description,
-    "Income",           "Yes",   "selected_one_or_more_sources", "No",        "but no source selected",
-    "Income",           "No",    "selected_one_or_more_sources", "Yes",       "but a source selected",
-    "Income",           "Yes",   "has_total_monthly_income",     "No",        "but no total monthly income",
-    "Income",           "No",    "has_total_monthly_income",     "Yes",       "but a total monthly income",
-    "Benefits",         "Yes",   "selected_one_or_more_sources", "No",        "but no source selected",
-    "Benefits",         "No",    "selected_one_or_more_sources", "Yes",       "but a source selected",
-    "Health Insurance", "Yes",   "selected_one_or_more_sources", "No",        "but no source selected",
-    "Health Insurance", "No",    "selected_one_or_more_sources", "Yes",       "but a source selected"
+    "Income",           "Yes",   "selected_one_or_more_sources", "No",        "but no source is selected",
+    "Income",           "No",    "selected_one_or_more_sources", "Yes",       "but a source is selected",
+    "Income",           "Yes",   "has_total_monthly_income",     "No",        "but no total monthly income is recorded",
+    "Income",           "No",    "has_total_monthly_income",     "Yes",       "but a total monthly income is recorded",
+    "Benefits",         "Yes",   "selected_one_or_more_sources", "No",        "but no source is selected",
+    "Benefits",         "No",    "selected_one_or_more_sources", "Yes",       "but a source is selected",
+    "Health Insurance", "Yes",   "selected_one_or_more_sources", "No",        "but no source is selected",
+    "Health Insurance", "No",    "selected_one_or_more_sources", "Yes",       "but a source is selected"
   ) |>
     tidyr::expand_grid(stage = c("entry", "exit"))
 
@@ -438,22 +380,17 @@ check_any_source_consistency <- function(report_data) {
       n_affected <- sum(
         rows$any_source %in% answer & rows[[flag]] %in% flag_value
       )
-      subject <- tolower(area)
+      subject <- c(
+        Income = "Income from any source",
+        Benefits = "Non-cash benefits from any source",
+        `Health Insurance` = "Covered by health insurance"
+      )[[area]]
       new_check(
         area = area,
-        check = glue::glue(
-          "Any source {answer} {description} ({stage})"
-        ),
+        check = glue::glue('{subject} is "{answer}" {description}'),
         n_affected = n_affected,
         n_total = nrow(rows),
-        pass_message = glue::glue(
-          "No clients at {stage} answered {answer} to {subject} from any ",
-          "source {description}."
-        ),
-        fail_message = glue::glue(
-          "{{n_affected}} client{{?s}} at {stage} answered {answer} to ",
-          "{subject} from any source {description}."
-        ),
+        stage = stage,
         element = paste0(
           c(
             Income = "income",
@@ -469,7 +406,78 @@ check_any_source_consistency <- function(report_data) {
 }
 
 
+#' Check that pregnant clients are not recorded as male
+#'
+#' @description Compares *Pregnancy Status* (`HealthAndDV.csv`) with *Sex*
+#'   (`Client.csv`) for the heads of household and/or adults required to
+#'   answer at each stage. A "Yes" with sex *Male* means one of the two
+#'   answers is wrong.
+#'
+#' @inheritParams run_checks
+#'
+#' @return (Data frame) One row from [new_check()] per stage.
+check_pregnancy_sex <- function(report_data) {
+  pregnancy <- report_data$check_inputs$pregnancy
+
+  purrr::map(
+    c("entry", "exit"),
+    function(stage_value) {
+      rows <- dplyr::filter(pregnancy, stage == stage_value)
+      new_check(
+        area = "Pregnancy Status",
+        check = 'Pregnancy status is "Yes" but sex is Male',
+        n_affected = sum(
+          rows$pregnancy_status %in% "Yes" & rows$sex %in% "Male"
+        ),
+        n_total = nrow(rows),
+        element = "pregnancy_status",
+        stage = stage_value
+      )
+    }
+  ) |>
+    purrr::list_rbind()
+}
+
+
+#' Check that exits judged safe did not go to homelessness
+#'
+#' @description A destination in [homeless_destinations()] is not a safe
+#'   and appropriate exit, so a "Yes" from the client or the worker
+#'   contradicts the destination recorded. Counts the heads of household
+#'   and/or adults who exited, the universe of both questions.
+#'
+#' @inheritParams run_checks
+#'
+#' @return (Data frame) Two rows from [new_check()] at exit, one for the
+#'   client's answer and one for the worker's.
+check_safe_exit_destination <- function(report_data) {
+  safe_exit <- report_data$check_inputs$safe_exit
+  is_homeless <- safe_exit$destination %in% homeless_destinations()
+
+  purrr::map2(
+    c("destination_safe_client", "destination_safe_worker"),
+    c("Client", "Worker"),
+    function(column, who) {
+      new_check(
+        area = "Safe and Appropriate Exit",
+        check = glue::glue(
+          "{who} says the exit is safe but the destination is homeless"
+        ),
+        n_affected = sum(is_homeless & safe_exit[[column]] %in% "Yes"),
+        n_total = nrow(safe_exit),
+        element = column,
+        stage = "exit"
+      )
+    }
+  ) |>
+    purrr::list_rbind()
+}
+
+
 #' Check that heads of household and/or adults received a service
+#'
+#' @description Only services dated during the enrollment count (see
+#'   [build_services_input()]).
 #'
 #' @inheritParams run_checks
 #'
@@ -482,27 +490,12 @@ check_services_provided <- function(report_data) {
     function(stage_value) {
       rows <- dplyr::filter(services, stage == stage_value)
       n_affected <- sum(rows$has_service == "No")
-      population <- if (stage_value == "entry") {
-        "enrollments"
-      } else {
-        "exits"
-      }
       new_check(
         area = "Services",
-        check = glue::glue(
-          "Heads of household and/or adults without a service ({stage_value})"
-        ),
+        check = "Heads of household and/or adults without a service during the enrollment",
         n_affected = n_affected,
         n_total = nrow(rows),
-        pass_message = glue::glue(
-          "All heads of household and/or adults in {population} were ",
-          "provided at least one service."
-        ),
-        fail_message = glue::glue(
-          "{{n_affected}} of {{n_total}} heads of household and/or adults ",
-          "in {population} {{cli::qty(n_affected)}}{{?was/were}} not ",
-          "provided any service."
-        )
+        stage = stage_value
       )
     }
   ) |>
@@ -510,33 +503,30 @@ check_services_provided <- function(report_data) {
 }
 
 
-#' Labels of the data sources in check messages
+#' Check for services dated outside the enrollment
 #'
-#' @return (Character) Labels naming each record type and its HMIS file,
-#'   named by source (see [build_sources()]).
-#' @noRd
-source_labels <- function() {
-  c(
-    enrollment_client = "enrollment (Enrollment.csv)",
-    ethnicity = "race and ethnicity (Client.csv)",
-    exit = "exit (Exit.csv)",
-    income = "income (IncomeBenefits.csv)",
-    benefits = "benefits and insurance (IncomeBenefits.csv)",
-    disabilities = "disability (Disabilities.csv)",
-    domestic_violence = "domestic violence (HealthAndDV.csv)",
-    education = "education (EmploymentEducation.csv)",
-    employment = "employment (EmploymentEducation.csv)",
-    health = "health status (HealthAndDV.csv)"
-  )
-}
+#' @description Counts the heads of household and/or adults with at least
+#'   one service dated before their entry date or after their exit date
+#'   (see [build_services_input()]).
+#'
+#' @inheritParams run_checks
+#'
+#' @return (Data frame) One row from [new_check()] per stage.
+check_services_outside_enrollment <- function(report_data) {
+  services <- report_data$check_inputs$services
 
-
-#' Describe a data source in check messages
-#'
-#' @param source (String) Source name from [build_sources()].
-#'
-#' @return (String) A label naming the record type and its HMIS file.
-#' @noRd
-source_label <- function(source) {
-  source_labels()[[source]]
+  purrr::map(
+    c("entry", "exit"),
+    function(stage_value) {
+      rows <- dplyr::filter(services, stage == stage_value)
+      new_check(
+        area = "Services",
+        check = "Heads of household and/or adults with a service dated outside the enrollment",
+        n_affected = sum(rows$n_before_entry + rows$n_after_exit > 0),
+        n_total = nrow(rows),
+        stage = stage_value
+      )
+    }
+  ) |>
+    purrr::list_rbind()
 }

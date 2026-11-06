@@ -11,8 +11,7 @@ test_that("constants have the exact labels", {
       "Data not collected"
     )
   )
-  expect_equal(response_label(), "Client provided a response")
-  expect_equal(missing_record_label(), "Missing data record")
+  expect_equal(response_label(), "Client provided an answer")
 })
 
 test_that("fixture dm has every table", {

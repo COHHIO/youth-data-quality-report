@@ -1,73 +1,308 @@
 #### Social Security Number
 
-`r describe_element(registry = registry, element = "ssn")` SSN data is recorded in two fields, Social Security Number and SSN Data Quality. A partial SSN counts as a non-response, because it does not identify the client.
+`r describe_element(registry = registry, element = "ssn", responses = report_data$responses)` SSN data is recorded in two fields, Social Security Number and SSN Data Quality. A partial SSN counts as a non-response, because it does not identify the client.
 
-```{r show-ssn}
-show_element(report_data = report_data, element = "ssn")
+```{r}
+#| label: fig-ssn
+#| fig-cap: !expr caption_element(registry = registry, element = "ssn", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "ssn")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "ssn"
+)
 ```
 
-The following table cross-references the values reported in the SSN Data Quality field with the actual number of digits recorded in the SSN field:
-
-```{r table-ssn-crosstab}
-table_ssn_crosstab(check_inputs = report_data$check_inputs)
+```{r}
+#| label: tbl-ssn
+#| tbl-cap: !expr caption_element(registry = registry, element = "ssn")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "ssn"
+)
 ```
 
-```{r checks-ssn}
-#| results: asis
-cat(show_checks(checks = checks, area = "SSN"))
+`r describe_missing_responses(responses = report_data$responses, element = "ssn")`
+
+The table below cross-references the values reported in the SSN Data Quality field with the number of digits recorded in the SSN field. A *Full SSN reported* should have *9 Digits*, an *Approximate or partial SSN reported* *1 to 8 Digits*, and a non-response *No Digits*; any other count above zero is a mismatch and is shown in red.
+
+```{r}
+#| label: tbl-ssn-length
+#| tbl-cap: "SSN Data Quality by number of digits recorded in the SSN field"
+table_ssn_length(check_inputs = report_data$check_inputs)
+```
+
+```{r}
+#| label: tbl-checks-ssn
+#| tbl-cap: "Data Quality Checks on Social Security Number"
+table_checks(
+  checks = checks,
+  area = "SSN"
+)
 ```
 
 #### Date of Birth
 
-`r describe_element(registry = registry, element = "date_of_birth")` Client age is calculated at project start from the date of birth.
+`r describe_element(registry = registry, element = "date_of_birth", responses = report_data$responses)` Client age is calculated at project start from the date of birth. `r describe_age_range(check_inputs = report_data$check_inputs)`
 
-```{r show-date-of-birth}
-show_element(report_data = report_data, element = "date_of_birth")
+```{r}
+#| label: fig-date-of-birth
+#| fig-cap: !expr caption_element(registry = registry, element = "date_of_birth", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "date_of_birth")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "date_of_birth"
+)
 ```
 
-```{r checks-date-of-birth}
-#| results: asis
-cat(show_checks(checks = checks, area = "Date of Birth"))
+```{r}
+#| label: tbl-date-of-birth
+#| tbl-cap: !expr caption_element(registry = registry, element = "date_of_birth")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "date_of_birth"
+)
+```
+
+`r describe_missing_responses(responses = report_data$responses, element = "date_of_birth")`
+
+```{r}
+#| label: tbl-checks-date-of-birth
+#| tbl-cap: "Data Quality Checks on Date of Birth"
+table_checks(
+  checks = checks,
+  area = "Date of Birth"
+)
 ```
 
 #### Race and Ethnicity
 
-`r describe_element(registry = registry, element = "race_and_ethnicity")` Clients can self-identify with one or more racial and/or ethnic categories; a client has a response when at least one category other than *Data not collected* is selected.
+`r describe_element(registry = registry, element = "race_and_ethnicity", responses = report_data$responses)` Clients can self-identify with one or more racial and/or ethnic categories; a client has a response when at least one category other than *Data not collected* is selected.
 
-```{r show-race-and-ethnicity}
-show_element(report_data = report_data, element = "race_and_ethnicity")
+```{r}
+#| label: fig-race-and-ethnicity
+#| fig-cap: !expr caption_element(registry = registry, element = "race_and_ethnicity", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "race_and_ethnicity")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "race_and_ethnicity"
+)
 ```
 
-```{r checks-race-and-ethnicity}
-#| results: asis
-cat(show_checks(checks = checks, area = "Race and Ethnicity"))
+```{r}
+#| label: tbl-race-and-ethnicity
+#| tbl-cap: !expr caption_element(registry = registry, element = "race_and_ethnicity")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "race_and_ethnicity"
+)
 ```
+
+`r describe_missing_responses(responses = report_data$responses, element = "race_and_ethnicity")`
+
+The chart below shows the share of clients who identified with each race or ethnicity. Race and ethnicity is a multiple-choice field, so a client who identified with more than one is counted under each of them, and the percentages may add up to more than 100%. Each share is out of every client required to answer, including those who did not respond.
+
+```{r}
+#| label: fig-ethnicity-categories
+#| fig-cap: "Share of Clients Identifying With Each Race and Ethnicity at Project Start"
+#| fig-height: 2.4
+plot_ethnicity_categories(
+  responses = report_data$responses,
+  check_inputs = report_data$check_inputs
+)
+```
+
+```{r}
+#| label: tbl-ethnicity-categories
+#| tbl-cap: "Clients Identifying With Each Race and Ethnicity at Project Start"
+table_ethnicity_categories(
+  responses = report_data$responses,
+  check_inputs = report_data$check_inputs
+)
+```
+
+The number of categories selected per entry shows whether any record has an implausible number of selections; zero counts the entries without a response. A client with several entries in the period is counted once per entry, as in the tables above.
+
+```{r}
+#| label: tbl-ethnicity-selections
+#| tbl-cap: "Number of Race and Ethnicity Categories Selected per Entry"
+table_ethnicity_selections(
+  responses = report_data$responses,
+  check_inputs = report_data$check_inputs
+)
+```
+
+For the entries with more than one category, the table below shows which categories were selected together, so you can judge whether the combinations are plausible.
+
+```{r}
+#| label: tbl-ethnicity-combinations
+#| tbl-cap: "Combinations of Race and Ethnicity Categories Among Entries With More Than One Category"
+table_ethnicity_combinations(check_inputs = report_data$check_inputs)
+```
+
+```{r}
+#| label: tbl-checks-race-and-ethnicity
+#| tbl-cap: "Data Quality Checks on Race and Ethnicity"
+table_checks(
+  checks = checks,
+  area = "Race and Ethnicity"
+)
+```
+
+#### Sex
+
+`r describe_element(registry = registry, element = "sex", responses = report_data$responses)`
+
+```{r}
+#| label: fig-sex
+#| fig-cap: !expr caption_element(registry = registry, element = "sex", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "sex")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "sex"
+)
+```
+
+```{r}
+#| label: tbl-sex
+#| tbl-cap: !expr caption_element(registry = registry, element = "sex")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "sex"
+)
+```
+
+`r describe_missing_responses(responses = report_data$responses, element = "sex")`
 
 #### Veteran Status
 
-`r describe_element(registry = registry, element = "veteran_status")`
+`r describe_element(registry = registry, element = "veteran_status", responses = report_data$responses)`
 
-```{r show-veteran-status}
-show_element(report_data = report_data, element = "veteran_status")
+```{r}
+#| label: fig-veteran-status
+#| fig-cap: !expr caption_element(registry = registry, element = "veteran_status", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "veteran_status")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "veteran_status"
+)
 ```
+
+```{r}
+#| label: tbl-veteran-status
+#| tbl-cap: !expr caption_element(registry = registry, element = "veteran_status")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "veteran_status"
+)
+```
+
+`r describe_missing_responses(responses = report_data$responses, element = "veteran_status")`
 
 #### Relationship to Head of Household
 
-`r describe_element(registry = registry, element = "relationship_to_ho_h")`
+`r describe_element(registry = registry, element = "relationship_to_ho_h", responses = report_data$responses)`
 
-```{r show-relationship-to-ho-h}
-show_element(report_data = report_data, element = "relationship_to_ho_h")
+```{r}
+#| label: fig-relationship-to-ho-h
+#| fig-cap: !expr caption_element(registry = registry, element = "relationship_to_ho_h", type = "chart")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "relationship_to_ho_h")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "relationship_to_ho_h"
+)
 ```
 
-```{r checks-relationship-to-ho-h}
-#| results: asis
-cat(show_checks(checks = checks, area = "Relationship to Head of Household"))
+```{r}
+#| label: tbl-relationship-to-ho-h
+#| tbl-cap: !expr caption_element(registry = registry, element = "relationship_to_ho_h")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "relationship_to_ho_h"
+)
+```
+
+`r describe_missing_responses(responses = report_data$responses, element = "relationship_to_ho_h")`
+
+To help spot implausible records, such as a very young head of household or a head of household's child older than the head, the table below crosses each relationship with the client's age at project start, in the age groups of the Date of Birth section. Heads of household younger than 14 are shown in red, as they fail the check that follows.
+
+```{r}
+#| label: tbl-relationship-by-age
+#| tbl-cap: "Relationship to Head of Household by Age at Project Start"
+table_relationship_by_age(
+  responses = report_data$responses,
+  registry = registry
+)
+```
+
+```{r}
+#| label: tbl-checks-relationship-to-ho-h
+#| tbl-cap: "Data Quality Checks on Relationship to Head of Household"
+table_checks(
+  checks = checks,
+  area = "Relationship to Head of Household"
+)
 ```
 
 #### Living Situation
 
-`r describe_element(registry = registry, element = "living_situation")` At project exit, the living situation is recorded as the destination.
+`r describe_element(registry = registry, element = "living_situation", responses = report_data$responses)` At project exit, the living situation is recorded as the destination, which has its own list of answers, so each collection point has its own chart and table, listing only the answers given.
 
-```{r show-living-situation}
-show_element(report_data = report_data, element = "living_situation")
+```{r}
+#| label: fig-living-situation-entry
+#| fig-cap: !expr caption_element(registry = registry, element = "living_situation", type = "chart", stage = "entry")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "living_situation", stage = "entry")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "living_situation",
+  stage = "entry"
+)
 ```
+
+```{r}
+#| label: tbl-living-situation-entry
+#| tbl-cap: !expr caption_element(registry = registry, element = "living_situation", stage = "entry")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "living_situation",
+  stage = "entry"
+)
+```
+
+```{r}
+#| label: fig-living-situation-exit
+#| fig-cap: !expr caption_element(registry = registry, element = "living_situation", type = "chart", stage = "exit")
+#| fig-height: !expr element_figure_height(responses = report_data$responses, registry = registry, element = "living_situation", stage = "exit")
+plot_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "living_situation",
+  stage = "exit"
+)
+```
+
+```{r}
+#| label: tbl-living-situation-exit
+#| tbl-cap: !expr caption_element(registry = registry, element = "living_situation", stage = "exit")
+table_element_responses(
+  responses = report_data$responses,
+  registry = registry,
+  element = "living_situation",
+  stage = "exit"
+)
+```
+
+`r describe_missing_responses(responses = report_data$responses, element = "living_situation")`

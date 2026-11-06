@@ -16,28 +16,28 @@ params:
 ```{r set-default-params-for-interactive-development}
 # Set a default grantee when running chunks interactively
 if (!exists("params")) {
-  params <- list(grantee = "All Grantees")
+    params <- list(grantee = "All Grantees")
 }
 ```
 
 ```{r load-functions-and-data}
 list.files(
-  path = "R",
-  pattern = "\\.R$",
-  full.names = TRUE
+    path = "R",
+    pattern = "\\.R$",
+    full.names = TRUE
 ) |>
-  purrr::walk(source)
+    purrr::walk(source)
 
 config <- read_config(file = "_config.yml")
 grantee <- get_grantee(
-  config = config,
-  name = params$grantee
+    config = config,
+    name = params$grantee
 )
 report_data <- read_report_data(period = config$period) |>
-  filter_report_data(
-    project_ids = grantee$project_ids,
-    is_all_grantees = grantee$is_all_grantees
-  )
+    filter_report_data(
+        project_ids = grantee$project_ids,
+        is_all_grantees = grantee$is_all_grantees
+    )
 checks <- run_checks(report_data = report_data)
 registry <- report_data$registry
 ```
@@ -48,39 +48,28 @@ registry <- report_data$registry
 
 {{< include qmd/_01_introduction.qmd >}}
 
-### Response Rates
+### Response Summary
 
-This section presents the response rate of each data element, split by collection point (project start and project exit) and sorted from the lowest rate to the highest.
+@fig-response-rates shows, for each data element, the percent of clients who gave a complete answer, at project start and at project exit. Data elements are grouped by the HMIS file they are stored in. A grey *Not collected* bar means the question is not required at that point. The paragraphs after the chart explain how the percent is calculated and which answers count as missing.
 
-A response rate is $X/N$, where $X$ is the number of clients who provided a response and $N$ is the number of clients the data element is required for. Every non-response is counted against the rate: *Client doesn't know*, *Client prefers not to answer*, *Data not collected*, element-specific non-responses such as a partial SSN, and *Missing data record* (a client with no record for the data element at all). The denominator $N$ varies across data elements because each element is required for a different group of clients: all clients, adults only, or heads of household and/or adults only.
+```{=typst}
+#pagebreak()
+```
 
-Follow-up questions that are only asked after a given answer (for example, *When Occurred* for domestic violence survivors) are not included here; they are analysed in their data element sections.
-
-```{r plot-response-rates}
+```{r}
+#| label: fig-response-rates
+#| fig-cap: "Percent of clients who gave a complete answer to each question, at project start and project exit"
 #| fig-height: 8.5
 summarise_response_rates(
-  responses = report_data$responses,
-  registry = registry
+    responses = report_data$responses,
+    registry = registry
 ) |>
-  plot_response_rates()
+    plot_response_rates()
 ```
 
-### Data Quality Checks
+The percent is the number of clients who gave a complete answer out of all the clients the question is required for. Answers are counted as missing when the record shows *Client doesn't know*, *Client prefers not to answer*, an incomplete answer such as a partial SSN, or *Data not collected*. A client with no record for the question at all is counted as *Data not collected*, which is how the HMIS Data Standards define it. The number of clients differs from question to question because each one is required for a different group: all clients, adults only, or heads of household and adults only.
 
-The following table summarises every data quality check in this report. Areas with a failing check are listed first. Each check is also shown, with more detail, in its data element section.
-
-```{=typst}
-// The template keeps blocks on one page; let the scorecard continue instead
-#set block(breakable: true)
-```
-
-```{r table-checks}
-table_checks(checks = checks)
-```
-
-```{=typst}
-#set block(breakable: false)
-```
+Follow-up questions that are only asked after a given answer (for example, *When Occurred* for domestic violence survivors) are not included here; they are analysed in their data element sections.
 
 ## Data Elements Analysis
 
@@ -88,7 +77,16 @@ table_checks(checks = checks)
 
 This section presents a data quality analysis for each data element, following the organizational structure of the HMIS Data Standards Manual.
 
-Each data element is shown as a bar per collection point that splits the clients the element is required for into those who provided a response and each non-response category, followed by a table with the counts. Valid responses are merged into a single *Client provided a response* category, as the focus of this report is on response completeness rather than the specific values provided.
+Unlike the Response Summary, which merges every answer given into a single complete answer, this section shows the distribution of the answers given, which also describes the entries and exits in the period. Each data element has a horizontal bar chart with one bar per answer, as a share of the clients the element is required for, and one panel per collection point. The answers come first, in blue, from the most to the least common (scales such as age group and health status keep their own order); the non-response categories follow in amber to red, with *Data not collected* last.
+
+A table below each chart gives the exact numbers (see @fig-ssn and @tbl-ssn for Social Security Number), with one row per answer and one column per collection point, headed by the number of clients the element is required for. Every answer and non-response category the element can take has a bar and a row, even when no client chose it, so a zero means there are none; the exception is Living Situation, which has more than 20 possible answers at each collection point, so its chart and table only list the answers given. In the tables, zero cells are greyed out and non-response categories that did occur are in bold. A sentence after the table gives the number and percent of required clients who did not provide a response.
+
+Project start and project exit figures describe different groups of enrollments: project start counts the enrollments that started during the period, and project exit those that ended during it. Only the enrollments that did both are in both columns, so entry and exit responses mostly come from different clients and should not be read as a before-and-after comparison of the same people. The Introduction gives how many enrollments are in both.
+
+```{r orphan-records}
+#| child: qmd/_orphan_records.qmd
+#| eval: !expr grantee$is_all_grantees
+```
 
 ### Universal Data Elements
 
@@ -99,3 +97,8 @@ Each data element is shown as a bar per collection point that splits the clients
 {{< include qmd/_03_common.qmd >}}
 
 {{< include qmd/_04_rhy.qmd >}}
+
+```{r appendix}
+#| child: qmd/_05_appendix.qmd
+#| eval: !expr '!grantee$is_all_grantees'
+```

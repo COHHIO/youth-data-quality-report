@@ -16,7 +16,6 @@ test_that("prep_program_specific keeps the latest duplicate", {
 
   expect_equal(nrow(e1_entry), 1)
   expect_equal(as.Date(e1_entry$date_updated), as.Date("2026-07-06"))
-  expect_equal(attr(income, "n_duplicates"), c(entry = 1L, exit = 0L))
 })
 
 test_that("prep_program_specific drops other stages", {
@@ -67,7 +66,10 @@ test_that("prep_ethnicity collapses selections", {
 
   expect_equal(e2$n_ethnicities, 1)
   expect_equal(e2$n_missing, 1)
-  expect_equal(e2$has_valid_selection, "Client provided a response")
+  expect_equal(
+    e2$has_valid_selection,
+    "Client identified with one or more races or ethnicities"
+  )
   expect_equal(e3$has_valid_selection, "Data not collected")
 })
 
@@ -83,8 +85,23 @@ test_that("prep_enrollment_client computes ssn length", {
     c("9 Digits", "No Digits", "1 to 8 Digits")
   )
   expect_equal(
-    enrollment_client$age_grouped[enrollment_client$enrollment_id == "E5"],
+    as.character(
+      enrollment_client$age_grouped[enrollment_client$enrollment_id == "E5"]
+    ),
     "Data not collected"
+  )
+  expect_equal(
+    levels(enrollment_client$age_grouped),
+    c("0-5", "6-13", "14-17", "18-24", "25+", "Data not collected")
+  )
+})
+
+test_that("prep_enrollment_client keeps sex", {
+  enrollment_client <- prep_enrollment_client(dm = make_fixture_dm())
+
+  expect_equal(
+    enrollment_client$sex[enrollment_client$enrollment_id == "E3"],
+    "Client prefers not to answer"
   )
 })
 

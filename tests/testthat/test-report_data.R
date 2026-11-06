@@ -23,6 +23,7 @@ fixture_bundle <- function() {
       dm = dm,
       population = population,
       sources = sources,
+      registry = registry,
       period = config$period
     )
   )
@@ -47,7 +48,7 @@ test_that("filter_report_data keeps the grantee's projects", {
     c("E1", "E2", "E3")
   )
   expect_false("3" %in% filtered$responses$project_id)
-  expect_false("3" %in% filtered$check_inputs$record_match$project_id)
+  expect_false("3" %in% filtered$check_inputs$exit_dates$project_id)
   expect_equal(filtered$registry, fixture_bundle()$registry)
 })
 
@@ -105,20 +106,6 @@ test_that("describe_report_scope names the grantee and programs", {
   )
 })
 
-test_that("show_element prints the chart and returns the table", {
-  report_data <- fixture_bundle()
-  png_file <- withr::local_tempfile(fileext = ".png")
-  grDevices::png(png_file)
-  on.exit(grDevices::dev.off(), add = TRUE)
-
-  table <- show_element(
-    report_data = report_data,
-    element = "physical_disability"
-  )
-
-  expect_s3_class(table, "gt_tbl")
-})
-
 test_that("describe_report_scope handles a grantee without programs", {
   grantee <- list(
     name = "Grantee B",
@@ -131,22 +118,6 @@ test_that("describe_report_scope handles a grantee without programs", {
     describe_report_scope(grantee = grantee),
     "This Data Quality Report examines data collected by the **Grantee B** grantee, which has no programs assigned in `_config.yml`."
   )
-})
-
-test_that("filter_report_data scopes duplicate records to the grantee", {
-  project_1 <- filter_report_data(
-    report_data = fixture_bundle(),
-    project_ids = "1",
-    is_all_grantees = FALSE
-  )
-  project_2 <- filter_report_data(
-    report_data = fixture_bundle(),
-    project_ids = "2",
-    is_all_grantees = FALSE
-  )
-
-  expect_equal(nrow(project_1$check_inputs$duplicates), 1)
-  expect_equal(nrow(project_2$check_inputs$duplicates), 0)
 })
 
 test_that("check_report_period rejects a store built for another period", {

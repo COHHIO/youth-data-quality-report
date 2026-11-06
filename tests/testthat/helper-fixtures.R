@@ -82,12 +82,12 @@ make_fixture_dm <- function() {
   )
 
   client <- tibble::tribble(
-    ~personal_id , ~organization_id , ~dob                  , ~ssn                 , ~ssn_data_quality                     , ~veteran_status      ,
-    "P1"         , 10L              , as.Date("2000-01-01") , strrep("a", 36)      , "Full SSN reported"                   , "No"                 ,
-    "P2"         , 10L              , as.Date("2015-01-01") , "Data not collected" , "Full SSN reported"                   , "Data not collected" ,
-    "P3"         , 20L              , as.Date("2010-01-01") , strrep("a", 20)      , "Approximate or partial SSN reported" , "Data not collected" ,
-    "P4"         , 10L              , as.Date("1990-01-01") , strrep("a", 36)      , "Full SSN reported"                   , "No"                 ,
-    "P5"         , 10L              , as.Date(NA)           , "Data not collected" , "Data not collected"                  , "Data not collected"
+    ~personal_id , ~organization_id , ~dob                  , ~ssn                 , ~ssn_data_quality                     , ~veteran_status      , ~sex                           ,
+    "P1"         , 10L              , as.Date("2000-01-01") , strrep("a", 36)      , "Full SSN reported"                   , "No"                 , "Female"                       ,
+    "P2"         , 10L              , as.Date("2015-01-01") , "Data not collected" , "Full SSN reported"                   , "Data not collected" , "Male"                         ,
+    "P3"         , 20L              , as.Date("2010-01-01") , strrep("a", 20)      , "Approximate or partial SSN reported" , "Data not collected" , "Client prefers not to answer" ,
+    "P4"         , 10L              , as.Date("1990-01-01") , strrep("a", 36)      , "Full SSN reported"                   , "No"                 , "Male"                         ,
+    "P5"         , 10L              , as.Date(NA)           , "Data not collected" , "Data not collected"                  , "Data not collected" , "Data not collected"
   ) |>
     dplyr::mutate(date_updated = as.Date("2026-01-01"))
 

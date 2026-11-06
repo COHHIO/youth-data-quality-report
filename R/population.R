@@ -146,3 +146,138 @@ compute_age <- function(dob, date) {
   ) %/%
     lubridate::years(1)
 }
+
+
+#' Compute the length of stay of the period's exits
+#'
+#' @description For each exit in the period, the days from the
+#'   enrollment's entry date to the exit date, grouped into the bins of
+#'   [length_of_stay_bins()]. Every exit in the population has a matching
+#'   enrollment, so every exit has an entry date (exits without one are
+#'   orphan records, see [check_orphan_records()]). An exit dated before
+#'   its entry has no valid length and is left out.
+#'
+#' @param check_inputs (List) `check_inputs` from [filter_report_data()].
+#' @param population (List) Output of [build_population()], usually
+#'   filtered to one grantee.
+#'
+#' @return (Data frame) One row per exit with a valid length: the ID
+#'   columns, `days` (Numeric), `bin` (Factor), and `entered_in_period`
+#'   (Logical).
+compute_length_of_stay <- function(check_inputs, population) {
+  entry_keys <- enrollment_keys(data = population$entries)
+
+  exits <- dplyr::distinct(
+    check_inputs$exit_dates,
+    dplyr::across(dplyr::all_of(id_columns())),
+    .keep_all = TRUE
+  )
+
+  exits |>
+    dplyr::mutate(
+      days = as.numeric(exit_date - entry_date),
+      entered_in_period = enrollment_keys(data = exits) %in% entry_keys
+    ) |>
+    dplyr::filter(days >= 0) |>
+    dplyr::mutate(
+      bin = bin_length_of_stay(
+        entry_date = entry_date,
+        exit_date = exit_date
+      )
+    ) |>
+    dplyr::select(
+      dplyr::all_of(id_columns()),
+      days,
+      bin,
+      entered_in_period
+    )
+}
+
+
+#' Bins for the length of stay
+#'
+#' @description Same-day exits get their own bin, because an entry and exit
+#'   on the same day is often a data entry shortcut rather than a real
+#'   stay. The other bins widen with the stay, as stays are skewed: most
+#'   are short, a few run for years. Each bin includes its lower bound and
+#'   excludes its upper one (a stay of exactly 3 months is in "3 to 6
+#'   months"), which [plot_length_of_stay()] states in a chart note; the
+#'   bounds are in [length_of_stay_bounds()].
+#'
+#' @return (Character) The bin labels, shortest first.
+#' @noRd
+length_of_stay_bins <- function() {
+  c(
+    "Same day",
+    "1 day to 1 week",
+    "1 week to 1 month",
+    "1 to 3 months",
+    "3 to 6 months",
+    "6 to 12 months",
+    "1 to 2 years",
+    "2 years or more"
+  )
+}
+
+
+#' Lower bounds of the length of stay bins
+#'
+#' @description The lower bound of every bin of [length_of_stay_bins()]
+#'   after "Same day", as periods added to the entry date. Months and years
+#'   are calendar ones, so "3 months" means the same day of the month three
+#'   months later, not a fixed number of days.
+#'
+#' @return (List) `lubridate` periods, shortest first.
+#' @noRd
+length_of_stay_bounds <- function() {
+  list(
+    lubridate::days(1),
+    lubridate::weeks(1),
+    lubridate::period(1, units = "month"),
+    lubridate::period(3, units = "month"),
+    lubridate::period(6, units = "month"),
+    lubridate::period(12, units = "month"),
+    lubridate::period(24, units = "month")
+  )
+}
+
+
+#' Bin stays by length
+#'
+#' @description Puts each stay in the bin of [length_of_stay_bins()] whose
+#'   lower bound it reaches and whose upper bound it does not. A month added
+#'   to the 31st ends on the last day of a shorter month (`%m+%`).
+#'
+#' @param entry_date (Date) Project start dates.
+#' @param exit_date (Date) Exit dates, on or after `entry_date`.
+#'
+#' @return (Factor) One bin per stay, levels [length_of_stay_bins()].
+#' @noRd
+bin_length_of_stay <- function(entry_date, exit_date) {
+  bounds_reached <- purrr::map(
+    .x = length_of_stay_bounds(),
+    .f = \(bound) exit_date >= lubridate::`%m+%`(entry_date, bound)
+  ) |>
+    purrr::reduce(.f = `+`, .init = 0L)
+
+  factor(
+    length_of_stay_bins()[bounds_reached + 1L],
+    levels = length_of_stay_bins()
+  )
+}
+
+
+#' Key that identifies an enrollment
+#'
+#' @param data (Data frame) Rows with the ID columns.
+#'
+#' @return (Character) One key per row.
+#' @noRd
+enrollment_keys <- function(data) {
+  paste(
+    data$enrollment_id,
+    data$personal_id,
+    data$organization_id,
+    sep = "|"
+  )
+}

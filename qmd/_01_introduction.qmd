@@ -5,8 +5,77 @@ cat(describe_report_scope(grantee = grantee))
 
 ```{r count-population}
 population_counts <- summarise_population(
-  population = report_data$population
+    population = report_data$population
 )
 ```
 
-During the period from `r format(report_data$period$start, "%m/%d/%Y")` to `r format(report_data$period$end, "%m/%d/%Y")` there were **`r population_counts$n_entries` enrollments** from **`r population_counts$n_households` distinct households**. Of these enrollments, **`r population_counts$n_adults_entry`** were adults and **`r population_counts$n_hoh_and_or_adult_entry`** were heads of households and/or adults. Additionally, there were **`r population_counts$n_exits` exits**, with **`r population_counts$n_hoh_and_or_adult_exit`** corresponding to heads of households and/or adults.^[Counts for adults and heads of households and/or adults are provided because certain data element responses are only collected for these specific groups.]
+```{r describe-population-entries}
+#| results: asis
+cat(
+    describe_population(
+        counts = population_counts,
+        period = report_data$period,
+        part = "entries"
+    )
+)
+```
+
+```{r}
+#| label: tbl-checks-integrity
+#| tbl-cap: "Data Quality Checks on Enrollments"
+table_checks(
+    checks = checks,
+    area = "Integrity",
+    element = NA
+)
+```
+
+```{r describe-population-exits}
+#| results: asis
+cat(
+    describe_population(
+        counts = population_counts,
+        period = report_data$period,
+        part = "exits"
+    )
+)
+```
+
+```{r}
+#| label: tbl-checks-exits
+#| tbl-cap: "Data Quality Checks on Exits"
+table_checks(
+    checks = checks,
+    area = "Exits",
+    element = NA
+)
+```
+
+```{=typst}
+#pagebreak()
+```
+
+@fig-population-flow summarizes the enrollments and exits during the period.
+
+```{r diagram-population}
+#| results: asis
+cat(diagram_population(counts = population_counts))
+```
+
+#### Length of Stay
+
+```{r compute-length-of-stay}
+length_of_stay <- compute_length_of_stay(
+    check_inputs = report_data$check_inputs,
+    population = report_data$population
+)
+```
+
+For the `r population_counts$n_exits` exits in the period, the length of stay is the number of days from the enrollment's project start date to its exit date. Exits whose enrollment started before the period can have stays of months or years, while an enrollment that started and ended during the period stayed at most the length of the period.
+
+```{r}
+#| label: fig-length-of-stay
+#| fig-cap: "Length of stay of the enrollments that ended during the period"
+#| fig-height: 2.6
+plot_length_of_stay(length_of_stay = length_of_stay)
+```

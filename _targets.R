@@ -43,15 +43,18 @@ list(
     )
   ),
   tar_target(
-    name = element_registry,
-    command = create_element_registry()
-  ),
-  tar_target(
     name = sources,
     command = build_sources(
       dm = dm,
       population = population
     )
+  ),
+  # The valid values come from the data, so that the detail charts and
+  # tables list every value an element can take, even when nobody chose it
+  tar_target(
+    name = element_registry,
+    command = create_element_registry() |>
+      add_response_values(sources = sources)
   ),
   tar_target(
     name = responses,
@@ -67,6 +70,7 @@ list(
       dm = dm,
       population = population,
       sources = sources,
+      registry = element_registry,
       period = period
     )
   ),
