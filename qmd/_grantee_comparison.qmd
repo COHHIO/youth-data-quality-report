@@ -1,0 +1,50 @@
+### Grantee Comparison
+
+@fig-grantee-comparison-client and @fig-grantee-comparison-health compare the response rate of each data element across grantees, with All Grantees in the first column. Each cell gives the percent of required clients who gave a complete answer and, below it, how many did out of how many were required. The number required differs from element to element, as in the Response Summary, and a percent based on a few clients can move a lot with one answer, so read the two together. A data element only has a row for each collection point at which it is collected, and a grey dash means the grantee had no clients required to answer.
+
+The section *Response Summary by Grantee* at the end of this report repeats the Response Summary chart for each grantee, and each grantee's own Data Quality Report analyses its data elements in detail.
+
+```{r rates-by-grantee}
+rates_by_grantee <- summarise_response_rates_by_grantee(
+    responses = report_data$responses,
+    registry = registry,
+    config = config
+)
+```
+
+```{=typst}
+#pagebreak()
+```
+
+```{r}
+#| label: fig-grantee-comparison-client
+#| fig-cap: "Percent of Clients Who Gave a Complete Answer by Grantee in the Client, Enrollment, Income Benefits, and Disabilities Files"
+#| fig-height: 8.5
+plot_grantee_comparison(
+    rates = rates_by_grantee,
+    files = c(
+        "Client.csv",
+        "Enrollment.csv",
+        "IncomeBenefits.csv",
+        "Disabilities.csv"
+    )
+)
+```
+
+```{=typst}
+#pagebreak()
+```
+
+```{r}
+#| label: fig-grantee-comparison-health
+#| fig-cap: "Percent of Clients Who Gave a Complete Answer by Grantee in the Health and Domestic Violence, Employment Education, and Exit Files"
+#| fig-height: 7.5
+plot_grantee_comparison(
+    rates = rates_by_grantee,
+    files = c(
+        "HealthAndDV.csv",
+        "EmploymentEducation.csv",
+        "Exit.csv"
+    )
+)
+```

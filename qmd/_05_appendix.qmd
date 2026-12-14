@@ -1,0 +1,14 @@
+```{=typst}
+#pagebreak()
+```
+
+## Appendix
+
+### Checks Not Available in This Report
+
+Two data quality checks are only run in the *All Grantees* report, because their results cannot be attributed to any one grantee:
+
+- **Exits without an enrollment**: an exit record in the period whose enrollment does not exist in the enrollment file (`Enrollment.csv`).
+- **Program-specific data records without an enrollment**: an income, benefits, disabilities, domestic violence, education, employment, or health record updated in the period whose enrollment does not exist in the enrollment file.
+
+Each grantee report is built from the enrollments of the grantee's programs. The program is recorded on the enrollment, and every other record (an exit, an income record, and so on) is linked to a program only through its enrollment ID. When that enrollment is missing, nothing in the record says which program it belongs to, so it cannot be placed in any grantee's report. These records are counted once, across all programs, in the *All Grantees* report. If that report shows records without an enrollment, some of them may come from this grantee's programs.
