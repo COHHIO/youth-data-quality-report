@@ -198,3 +198,23 @@ homeless_destinations <- function() {
     "Safe Haven"
   )
 }
+
+
+#' Health Status data elements
+#'
+#' @description The elements of the Health Status group, which share
+#'   `HealthAndDV.csv` with Domestic Violence, in the order of their detail
+#'   sections. Passed as `elements` to the group overview functions (e.g.
+#'   [plot_file_response_rates()]) so the overview leaves Domestic Violence
+#'   out.
+#'
+#' @return (Character) Element IDs.
+#' @noRd
+health_status_elements <- function() {
+  c(
+    "general_health_status",
+    "dental_health_status",
+    "mental_health_status",
+    "pregnancy_status"
+  )
+}

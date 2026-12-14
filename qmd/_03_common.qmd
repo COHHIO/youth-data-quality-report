@@ -141,6 +141,56 @@ table_checks(
 
 ##### Health Conditions and Disabilities
 
+###### Overview
+
+The six health condition and disability data elements are recorded in `Disabilities.csv` and are required for all clients at project start and at project exit. The chart below compares their completeness: each bar is the percent of required clients who gave a complete answer, with the number who did and the number required in brackets. The table below it gives the same counts. The sections that follow show the distribution of the answers to each data element.
+
+```{r}
+#| label: fig-disabilities-response-rates
+#| fig-cap: "Percent of Clients Who Gave a Complete Answer to Each Health Condition and Disability Data Element"
+#| fig-height: 2.4
+summarise_response_rates(
+  responses = report_data$responses,
+  registry = registry
+) |>
+  plot_file_response_rates(file = "Disabilities.csv")
+```
+
+```{r}
+#| label: tbl-disabilities-response-rates
+#| tbl-cap: "Complete Answers to Each Health Condition and Disability Data Element"
+summarise_response_rates(
+  responses = report_data$responses,
+  registry = registry
+) |>
+  table_file_response_rates(file = "Disabilities.csv")
+```
+
+The counts above are per question, so they do not show whether the unanswered questions belong to the same clients. The chart and table below count, for each client required to answer, how many of the six questions were answered. *None answered* includes both clients whose disability assessment was entered with every answer missing and clients with no assessment entered at all. Clients who answered some of the six questions but not all of them show which questions are being skipped, and the sentence after the table names those questions.
+
+```{r}
+#| label: fig-disabilities-record-completeness
+#| fig-cap: "Share of Clients by Number of Health Condition and Disability Data Elements Answered"
+#| fig-height: 3.6
+plot_record_completeness(
+  responses = report_data$responses,
+  registry = registry,
+  file = "Disabilities.csv"
+)
+```
+
+```{r}
+#| label: tbl-disabilities-record-completeness
+#| tbl-cap: "Clients by Number of Health Condition and Disability Data Elements Answered"
+table_record_completeness(
+  responses = report_data$responses,
+  registry = registry,
+  file = "Disabilities.csv"
+)
+```
+
+`r describe_one_unanswered(responses = report_data$responses, registry = registry, file = "Disabilities.csv")`
+
 ###### Physical Disability
 
 `r describe_element(registry = registry, element = "physical_disability", responses = report_data$responses)`

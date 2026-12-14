@@ -1,6 +1,11 @@
 ```{r describe-report-scope}
 #| results: asis
-cat(describe_report_scope(grantee = grantee))
+cat(
+    describe_report_scope(
+        grantee = grantee,
+        config = config
+    )
+)
 ```
 
 ```{r count-population}

@@ -276,3 +276,120 @@ test_that("diagram_population draws the period's entries and exits", {
   counts$n_exits <- 0L
   expect_no_match(diagram_population(counts = counts), "class .* part")
 })
+
+test_that("plot_grantee_comparison draws one cell per grantee and row", {
+  inputs <- fixture_plot_inputs()
+  rates <- summarise_response_rates_by_grantee(
+    responses = inputs$responses,
+    registry = inputs$registry,
+    config = make_fixture_config()
+  )
+  files <- c("Client.csv", "Enrollment.csv")
+  plot <- plot_grantee_comparison(
+    rates = rates,
+    files = files
+  )
+  shown <- dplyr::filter(rates, file %in% files)
+  cells <- ggplot2::layer_data(plot, i = 1)
+  labels <- ggplot2::layer_data(plot, i = 2)$label
+
+  expect_s3_class(plot, "ggplot")
+  expect_equal(nrow(cells), nrow(shown))
+  expect_true(all(shown$stage == "entry"))
+  expect_equal(
+    sum(labels == "–"),
+    sum(shown$n_total == 0)
+  )
+})
+
+test_that("plot_grantee_comparison labels rows with their stage", {
+  expect_equal(
+    grantee_comparison_row_label(row = "Client.csv|SSN|Start"),
+    "SSN · Start"
+  )
+})
+
+test_that("grantee_summary_chunks writes one labelled figure per grantee", {
+  chunks <- grantee_summary_chunks(
+    grantees = reported_grantees(config = make_fixture_config())
+  )
+
+  expect_length(chunks, 1)
+  expect_match(chunks, "#| label: fig-response-rates-grantee-a", fixed = TRUE)
+  expect_match(
+    chunks,
+    "#| label: fig-response-rates-family-community-services-inc",
+    fixed = TRUE
+  )
+  expect_match(chunks, "### Family & Community Services, Inc.", fixed = TRUE)
+  expect_match(chunks, 'grantee == "Grantee A"', fixed = TRUE)
+})
+
+test_that("plot_file_response_rates draws one bar per element and stage of the file", {
+  inputs <- fixture_plot_inputs()
+  rates <- summarise_response_rates(
+    responses = inputs$responses,
+    registry = inputs$registry
+  )
+  plot <- plot_file_response_rates(
+    rates = rates,
+    file = "Disabilities.csv"
+  )
+  shown <- dplyr::filter(rates, file == "Disabilities.csv")
+
+  expect_s3_class(plot, "ggplot")
+  expect_equal(nrow(ggplot2::layer_data(plot, i = 2)), nrow(shown))
+  expect_equal(
+    levels(plot$layers[[2]]$data$label),
+    rev(unique(shown$label))
+  )
+})
+
+test_that("plot_file_response_rates keeps only the given elements", {
+  inputs <- fixture_plot_inputs()
+  rates <- summarise_response_rates(
+    responses = inputs$responses,
+    registry = inputs$registry
+  )
+  plot <- plot_file_response_rates(
+    rates = rates,
+    file = "HealthAndDV.csv",
+    elements = health_status_elements()
+  )
+  shown <- dplyr::filter(rates, element %in% health_status_elements())
+
+  expect_equal(nrow(ggplot2::layer_data(plot, i = 2)), nrow(shown))
+  expect_setequal(
+    levels(plot$layers[[2]]$data$label),
+    unique(shown$label)
+  )
+})
+
+test_that("plot_file_response_rates returns a placeholder for an unknown file", {
+  plot <- plot_file_response_rates(
+    rates = summarise_response_rates(
+      responses = fixture_plot_inputs()$responses,
+      registry = fixture_plot_inputs()$registry
+    ),
+    file = "Nothing.csv"
+  )
+
+  expect_s3_class(plot, "ggplot")
+})
+
+test_that("plot_record_completeness draws a bar per category and stage, zeros included", {
+  inputs <- fixture_plot_inputs()
+  plot <- plot_record_completeness(
+    responses = inputs$responses,
+    registry = inputs$registry,
+    file = "Disabilities.csv"
+  )
+  counts <- count_record_completeness(
+    responses = inputs$responses,
+    registry = inputs$registry,
+    file = "Disabilities.csv"
+  )
+
+  expect_s3_class(plot, "ggplot")
+  expect_equal(nrow(ggplot2::layer_data(plot, i = 1)), nrow(counts))
+})

@@ -72,8 +72,11 @@ fixture_dm_with_services <- function() {
     "E1"           , "P1"         , 10L              , as.Date("2026-07-15") , "Case management" ,
     "E1"           , "P1"         , 10L              , as.Date("2026-07-01") , "Case management" ,
     "E3"           , "P3"         , 20L              , as.Date("2026-07-20") , "Case management" ,
+    "E3"           , "P3"         , 20L              , as.Date("2026-07-25") , "Case management" ,
+    "E3"           , "P3"         , 20L              , as.Date("2026-07-10") , "Education"       ,
     "E4"           , "P4"         , 10L              , as.Date("2026-06-01") , "Case management" ,
-    "E4"           , "P4"         , 10L              , as.Date("2026-08-01") , "Case management"
+    "E4"           , "P4"         , 10L              , as.Date("2026-08-01") , "Case management" ,
+    "E4"           , "P4"         , 10L              , as.Date("2026-08-15") , "Case management"
   )
   dm
 }
@@ -88,14 +91,15 @@ test_that("services only count when dated within the enrollment", {
     )
   }
 
+  # E1 has services both during and before the enrollment: it has both flags
   expect_equal(row("entry", "E1")$has_service, "Yes")
-  expect_equal(row("entry", "E1")$n_before_entry, 1)
-  expect_equal(row("entry", "E1")$n_after_exit, 0)
+  expect_equal(row("entry", "E1")$has_service_outside, "Yes")
+  # E3 only has services before entry
   expect_equal(row("entry", "E3")$has_service, "No")
-  expect_equal(row("entry", "E3")$n_before_entry, 1)
+  expect_equal(row("entry", "E3")$has_service_outside, "Yes")
+  # E4 has one service during and two after exit
   expect_equal(row("exit", "E4")$has_service, "Yes")
-  expect_equal(row("exit", "E4")$n_before_entry, 0)
-  expect_equal(row("exit", "E4")$n_after_exit, 1)
+  expect_equal(row("exit", "E4")$has_service_outside, "Yes")
 })
 
 test_that("safe_exit pairs the safe exit answers with the destination", {

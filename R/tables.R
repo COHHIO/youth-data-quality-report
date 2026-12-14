@@ -27,6 +27,241 @@ table_placeholder <- function(message) {
 }
 
 
+#' Tabulate the response rates of the elements in one HMIS file
+#'
+#' @description The counts behind [plot_file_response_rates()]: one row
+#'   per element in `file`, in the order of `rates`, and one column per
+#'   stage reading "n (x.x%)", the number and percent of required clients
+#'   who gave a complete answer, in the style of
+#'   [table_element_responses()]. When every element at a stage has the
+#'   same number of required clients (as in `Disabilities.csv`, required
+#'   for all clients), the stage header gives it ("Project start (N =
+#'   430)"); otherwise each cell gives its own, "n of N (x.x%)". A stage
+#'   at which an element is not collected reads as a dash, and a stage
+#'   with no required clients is greyed out.
+#'
+#' @inheritParams plot_file_response_rates
+#'
+#' @return (gt_tbl) Columns `label`, then one per stage (`entry`,
+#'   `exit`); or a placeholder when `rates` has no rows for `file`.
+table_file_response_rates <- function(rates, file, elements = NULL) {
+  rates <- filter_element_group(
+    data = rates,
+    file = file,
+    elements = elements
+  )
+
+  if (nrow(rates) == 0) {
+    return(table_placeholder(message = "No records in this period"))
+  }
+
+  stage_names <- c(entry = "Project start", exit = "Project exit")
+  stages <- intersect(names(stage_names), rates$stage)
+
+  # A stage whose elements share one N gives it in the header
+  stage_totals <- rates |>
+    dplyr::summarise(
+      n_total = dplyr::if_else(
+        dplyr::n_distinct(n_total) == 1,
+        dplyr::first(n_total),
+        NA_integer_
+      ),
+      .by = stage
+    )
+  shared_total <- purrr::set_names(stage_totals$n_total, stage_totals$stage)
+
+  wide <- rates |>
+    dplyr::mutate(
+      count = dplyr::if_else(
+        is.na(shared_total[stage]),
+        paste0(n_response, " of ", n_total),
+        as.character(n_response)
+      ),
+      cell = dplyr::if_else(
+        n_total == 0,
+        paste0(count, " (—)"),
+        paste0(
+          count,
+          " (",
+          scales::percent(pct_response, accuracy = 0.1),
+          ")"
+        )
+      ),
+      label = factor(label, levels = unique(rates$label))
+    ) |>
+    dplyr::select(label, stage, cell, n_total) |>
+    tidyr::pivot_wider(
+      names_from = stage,
+      values_from = c(cell, n_total),
+      names_glue = "{dplyr::if_else(.value == 'cell', '', 'n_total_')}{stage}"
+    ) |>
+    dplyr::arrange(label) |>
+    dplyr::mutate(label = as.character(label))
+
+  stage_labels <- purrr::map_chr(
+    stages,
+    function(stage) {
+      if (is.na(shared_total[[stage]])) {
+        stage_names[[stage]]
+      } else {
+        paste0(stage_names[[stage]], " (N = ", shared_total[[stage]], ")")
+      }
+    }
+  )
+
+  table <- wide |>
+    dplyr::select(
+      label,
+      dplyr::all_of(stages),
+      dplyr::all_of(paste0("n_total_", stages))
+    ) |>
+    gt::gt() |>
+    gt::cols_hide(columns = dplyr::all_of(paste0("n_total_", stages))) |>
+    gt::cols_label(
+      .list = c(
+        list(label = "Data element"),
+        purrr::set_names(as.list(stage_labels), stages)
+      )
+    ) |>
+    gt::cols_align(
+      align = "right",
+      columns = dplyr::all_of(stages)
+    ) |>
+    gt::sub_missing(missing_text = "—")
+
+  table <- purrr::reduce(
+    .x = stages,
+    .f = function(table, stage) {
+      gt::tab_style(
+        data = table,
+        style = gt::cell_text(color = report_palette()$muted),
+        locations = gt::cells_body(
+          columns = dplyr::all_of(stage),
+          rows = is.na(.data[[paste0("n_total_", stage)]]) |
+            .data[[paste0("n_total_", stage)]] == 0
+        )
+      )
+    },
+    .init = table
+  )
+
+  style_gt(gt_tbl = table)
+}
+
+
+#' Tabulate how many of a file's questions each required client answered
+#'
+#' @description The counts behind [plot_record_completeness()]: one row
+#'   per category of [count_record_completeness()] and one column per
+#'   stage headed "Project start (N = ...)", each cell "n (x.x%)". Zero
+#'   cells are grey, and *None answered* above zero is bold, as in
+#'   [table_element_responses()].
+#'
+#' @inheritParams count_record_completeness
+#'
+#' @return (gt_tbl) Columns `category`, then one per stage (`entry`,
+#'   `exit`) with a hidden count column (`n_entry`, `n_exit`); or a
+#'   placeholder when no client was required to answer.
+table_record_completeness <- function(
+  responses,
+  registry,
+  file,
+  elements = NULL
+) {
+  counts <- count_record_completeness(
+    responses = responses,
+    registry = registry,
+    file = file,
+    elements = elements
+  )
+
+  if (is.null(counts)) {
+    return(table_placeholder(message = "No client was asked these questions in this period"))
+  }
+
+  stage_names <- c(entry = "Project start", exit = "Project exit")
+  stages <- intersect(names(stage_names), counts$stage)
+  stage_totals <- dplyr::distinct(counts, stage, n_total)
+  no_answer <- utils::tail(levels(counts$category), 1)
+
+  wide <- counts |>
+    dplyr::mutate(
+      label = dplyr::if_else(
+        n_total == 0,
+        "—",
+        paste0(
+          n,
+          " (",
+          scales::percent(pct, accuracy = 0.1),
+          ")"
+        )
+      )
+    ) |>
+    dplyr::select(stage, category, label, n) |>
+    tidyr::pivot_wider(
+      names_from = stage,
+      values_from = c(label, n),
+      names_glue = "{dplyr::if_else(.value == 'n', 'n_', '')}{stage}"
+    ) |>
+    dplyr::arrange(category) |>
+    dplyr::mutate(category = as.character(category)) |>
+    dplyr::select(
+      category,
+      dplyr::all_of(stages),
+      dplyr::all_of(paste0("n_", stages))
+    )
+
+  table <- wide |>
+    gt::gt() |>
+    gt::cols_hide(columns = dplyr::all_of(paste0("n_", stages))) |>
+    gt::cols_label(
+      .list = c(
+        list(category = "Questions answered"),
+        purrr::set_names(
+          as.list(
+            paste0(
+              stage_names[stages],
+              " (N = ",
+              stage_totals$n_total[match(stages, stage_totals$stage)],
+              ")"
+            )
+          ),
+          stages
+        )
+      )
+    ) |>
+    gt::cols_align(
+      align = "right",
+      columns = dplyr::all_of(stages)
+    )
+
+  table <- purrr::reduce(
+    .x = stages,
+    .f = function(table, stage) {
+      n <- wide[[paste0("n_", stage)]]
+      table |>
+        gt::tab_style(
+          style = gt::cell_text(color = report_palette()$muted),
+          locations = gt::cells_body(
+            columns = dplyr::all_of(stage),
+            rows = n == 0
+          )
+        ) |>
+        gt::tab_style(
+          style = gt::cell_text(weight = "bold"),
+          locations = gt::cells_body(
+            columns = dplyr::all_of(stage),
+            rows = n > 0 & wide$category %in% no_answer
+          )
+        )
+    },
+    .init = table
+  )
+
+  style_gt(gt_tbl = table)
+}
+
+
 #' Cross-tabulate the two labor exploitation gate questions
 #'
 #' @param check_inputs (List) `check_inputs` from [filter_report_data()].
@@ -120,60 +355,6 @@ table_services <- function(check_inputs) {
     gt::fmt_percent(
       columns = pct_without_service,
       decimals = 1
-    ) |>
-    style_gt()
-}
-
-
-#' Tabulate services dated outside the enrollment
-#'
-#' @description For the heads of household and/or adults at project start
-#'   and at project exit, how many have a service dated outside their
-#'   enrollment, and how many such services were dated before the entry
-#'   date and after the exit date (see [build_services_input()]). An
-#'   enrollment still open has no exit date, so it can only have services
-#'   before entry.
-#'
-#' @inheritParams table_labor_crosstab
-#'
-#' @return (gt_tbl) One row each for enrollments and exits.
-table_services_outside_enrollment <- function(check_inputs) {
-  check_inputs$services |>
-    dplyr::mutate(stage = factor(stage, levels = c("entry", "exit"))) |>
-    dplyr::summarise(
-      total = dplyr::n(),
-      n_outside = sum(n_before_entry + n_after_exit > 0),
-      n_before_entry = sum(n_before_entry),
-      n_after_exit = sum(n_after_exit),
-      .by = stage
-    ) |>
-    tidyr::complete(
-      stage,
-      fill = list(
-        total = 0L,
-        n_outside = 0L,
-        n_before_entry = 0L,
-        n_after_exit = 0L
-      )
-    ) |>
-    dplyr::arrange(stage) |>
-    dplyr::mutate(
-      population = dplyr::if_else(stage == "entry", "Enrollments", "Exits")
-    ) |>
-    dplyr::select(
-      population,
-      total,
-      n_outside,
-      n_before_entry,
-      n_after_exit
-    ) |>
-    gt::gt() |>
-    gt::cols_label(
-      population = "Heads of Household and/or Adults",
-      total = "Total",
-      n_outside = "With a Service Outside the Enrollment",
-      n_before_entry = "Services Before Entry",
-      n_after_exit = "Services After Exit"
     ) |>
     style_gt()
 }

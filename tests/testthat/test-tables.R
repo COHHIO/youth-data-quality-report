@@ -49,25 +49,6 @@ test_that("table_services summarises", {
   expect_equal(rows$total, c(2, 1))
 })
 
-test_that("table_services_outside_enrollment counts enrollments and services", {
-  check_inputs <- list(
-    services = tibble::tribble(
-      ~stage  , ~enrollment_id , ~has_service , ~n_before_entry , ~n_after_exit ,
-      "entry" , "E1"           , "Yes"        ,              2L ,            0L ,
-      "entry" , "E3"           , "No"         ,              0L ,            0L ,
-      "exit"  , "E4"           , "Yes"        ,              1L ,            3L
-    )
-  )
-  rows <- table_data(
-    table_services_outside_enrollment(check_inputs = check_inputs)
-  )
-
-  expect_equal(rows$total, c(2, 1))
-  expect_equal(rows$n_outside, c(1, 1))
-  expect_equal(rows$n_before_entry, c(2, 1))
-  expect_equal(rows$n_after_exit, c(0, 3))
-})
-
 test_that("table_ssn_length cross-tabulates and flags mismatches in red", {
   check_inputs <- fixture_table_inputs()$check_inputs
   table <- table_ssn_length(check_inputs = check_inputs)
@@ -651,4 +632,98 @@ test_that("table_relationship_by_age flags heads of household under 14", {
     paste(rows$relationship_to_ho_h[red$rownum], red$colname),
     "Self (head of household) 6-13"
   )
+})
+
+test_that("table_file_response_rates gives n (%) per stage with a shared N in the header", {
+  inputs <- fixture_table_inputs()
+  rates <- summarise_response_rates(
+    responses = inputs$responses,
+    registry = inputs$registry
+  )
+  table <- table_file_response_rates(
+    rates = rates,
+    file = "Disabilities.csv"
+  )
+  shown <- dplyr::filter(rates, file == "Disabilities.csv")
+  entry <- dplyr::filter(shown, stage == "entry")
+  data <- table[["_data"]]
+
+  expect_s3_class(table, "gt_tbl")
+  expect_equal(data$label, unique(shown$label))
+  expect_equal(
+    data$entry,
+    dplyr::if_else(
+      entry$n_total == 0,
+      paste0(entry$n_response, " (—)"),
+      paste0(
+        entry$n_response,
+        " (",
+        scales::percent(entry$pct_response, accuracy = 0.1),
+        ")"
+      )
+    )
+  )
+  expect_equal(
+    table[["_boxhead"]]$column_label[table[["_boxhead"]]$var == "entry"][[1]],
+    paste0("Project start (N = ", entry$n_total[[1]], ")")
+  )
+})
+
+test_that("table_file_response_rates gives each cell its N when the N differ", {
+  rates <- tibble::tibble(
+    file = "X.csv",
+    label = c("A", "B"),
+    stage = "entry",
+    n_response = c(1L, 2L),
+    n_total = c(4L, 5L),
+    pct_response = c(0.25, 0.4)
+  )
+  table <- table_file_response_rates(
+    rates = rates,
+    file = "X.csv"
+  )
+
+  expect_equal(table[["_data"]]$entry, c("1 of 4 (25.0%)", "2 of 5 (40.0%)"))
+  expect_equal(
+    table[["_boxhead"]]$column_label[table[["_boxhead"]]$var == "entry"][[1]],
+    "Project start"
+  )
+})
+
+test_that("table_file_response_rates keeps only the given elements", {
+  rates <- tibble::tibble(
+    file = "X.csv",
+    element = c("a", "b", "c"),
+    label = c("A", "B", "C"),
+    stage = "entry",
+    n_response = c(1L, 2L, 3L),
+    n_total = 4L,
+    pct_response = c(0.25, 0.5, 0.75)
+  )
+  table <- table_file_response_rates(
+    rates = rates,
+    file = "X.csv",
+    elements = c("a", "c")
+  )
+
+  expect_equal(table[["_data"]]$label, c("A", "C"))
+})
+
+test_that("table_record_completeness has one row per category and column per stage", {
+  inputs <- fixture_table_inputs()
+  table <- table_record_completeness(
+    responses = inputs$responses,
+    registry = inputs$registry,
+    file = "Disabilities.csv"
+  )
+  counts <- count_record_completeness(
+    responses = inputs$responses,
+    registry = inputs$registry,
+    file = "Disabilities.csv"
+  )
+  data <- table[["_data"]]
+
+  expect_s3_class(table, "gt_tbl")
+  expect_equal(data$category, levels(counts$category))
+  expect_equal(data$n_entry, dplyr::filter(counts, stage == "entry")$n)
 })

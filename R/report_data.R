@@ -132,14 +132,56 @@ check_report_period <- function(report_data, period) {
 
 #' Describe which grantee and programs the report covers
 #'
+#' @description A grantee report lists its programs. The All Grantees report
+#'   lists the grantees it covers (those with programs, see
+#'   [reported_grantees()]) with their number of programs, and names any
+#'   grantee left out because it has no programs in `_config.yml`.
+#'
 #' @param grantee (List) One grantee from [get_grantee()].
+#' @param config (List) Output of [read_config()].
 #'
 #' @return (String) Markdown for the report introduction.
-describe_report_scope <- function(grantee) {
+describe_report_scope <- function(grantee, config) {
   if (grantee$is_all_grantees) {
-    return(
-      "This Data Quality Report examines data collected by all grantees across all of their programs."
+    covered <- reported_grantees(config = config)
+    n_programs <- purrr::map_int(
+      covered,
+      function(entry) nrow(entry$projects)
     )
+    without_programs <- purrr::keep(
+      config$grantees,
+      function(entry) {
+        !entry$is_all_grantees && length(entry$project_ids) == 0
+      }
+    ) |>
+      purrr::map_chr("name")
+
+    text <- paste0(
+      "This Data Quality Report examines data collected by all grantees across all of their programs. It covers the following grantees:\n\n",
+      paste0(
+        "- ",
+        purrr::map_chr(covered, "name"),
+        " (",
+        n_programs,
+        dplyr::if_else(n_programs == 1, " program)", " programs)"),
+        collapse = "\n"
+      )
+    )
+
+    if (length(without_programs) > 0) {
+      text <- paste0(
+        text,
+        "\n\n",
+        paste(without_programs, collapse = "; "),
+        dplyr::if_else(
+          length(without_programs) == 1,
+          " it is not included.",
+          " are not included."
+        )
+      )
+    }
+
+    return(text)
   }
 
   if (nrow(grantee$projects) == 0) {

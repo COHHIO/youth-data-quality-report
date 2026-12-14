@@ -97,11 +97,10 @@ test_that("describe_report_scope names the grantee and programs", {
   config <- make_fixture_config()
 
   expect_equal(
-    describe_report_scope(grantee = config$grantees[[1]]),
-    "This Data Quality Report examines data collected by all grantees across all of their programs."
-  )
-  expect_equal(
-    describe_report_scope(grantee = config$grantees[[2]]),
+    describe_report_scope(
+      grantee = config$grantees[[2]],
+      config = config
+    ),
     "This Data Quality Report examines data collected by the **Grantee A** grantee across the following program(s):\n\n- Project A\n- Project B"
   )
 })
@@ -115,8 +114,39 @@ test_that("describe_report_scope handles a grantee without programs", {
   )
 
   expect_equal(
-    describe_report_scope(grantee = grantee),
+    describe_report_scope(
+      grantee = grantee,
+      config = make_fixture_config()
+    ),
     "This Data Quality Report examines data collected by the **Grantee B** grantee, which has no programs assigned in `_config.yml`."
+  )
+})
+
+test_that("describe_report_scope lists the grantees in All Grantees", {
+  config <- make_fixture_config()
+  config$grantees <- c(
+    config$grantees,
+    list(
+      list(
+        name = "Grantee B",
+        projects = tibble::tibble(id = character(), name = character()),
+        project_ids = character(),
+        is_all_grantees = FALSE
+      )
+    )
+  )
+
+  expect_equal(
+    describe_report_scope(
+      grantee = config$grantees[[1]],
+      config = config
+    ),
+    paste0(
+      "This Data Quality Report examines data collected by all grantees across all of their programs. It covers the following grantees:\n\n",
+      "- Grantee A (2 programs)\n",
+      "- Family & Community Services, Inc. (2 programs)\n\n",
+      "Grantee B has no programs assigned in `_config.yml`, so it is not included."
+    )
   )
 })
 

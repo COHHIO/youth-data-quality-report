@@ -1,0 +1,14 @@
+## Response Summary by Grantee
+
+This section repeats the Response Summary chart for each grantee, counting only the clients of that grantee's programs. Each grantee's own Data Quality Report analyses its data elements in detail.
+
+```{r write-grantee-summaries}
+#| results: asis
+grantee_summary_chunks(grantees = reported_grantees(config = config)) |>
+    knitr::knit_child(
+        text = _,
+        quiet = TRUE,
+        envir = environment()
+    ) |>
+    cat()
+```

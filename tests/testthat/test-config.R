@@ -191,3 +191,75 @@ test_that("grantees_to_render skips grantees without projects", {
     c("All Grantees", "Grantee A")
   )
 })
+
+test_that("reported_grantees keeps configured grantees with projects", {
+  config <- make_fixture_config()
+  config$grantees <- c(
+    config$grantees,
+    list(
+      list(
+        name = "Grantee B",
+        projects = tibble::tibble(id = character(), name = character()),
+        project_ids = character(),
+        is_all_grantees = FALSE
+      )
+    )
+  )
+
+  expect_equal(
+    purrr::map_chr(reported_grantees(config = config), "name"),
+    c("Grantee A", "Family & Community Services, Inc.")
+  )
+})
+
+test_that("list_projects joins the data and the config", {
+  projects <- list_projects(
+    dm = make_fixture_dm(),
+    config = make_fixture_config()
+  )
+
+  expect_equal(projects$project_id, c("1", "2", "4", "99", "3"))
+  expect_equal(projects$in_config, c(TRUE, TRUE, TRUE, TRUE, FALSE))
+  expect_equal(projects$in_data, c(TRUE, TRUE, TRUE, FALSE, TRUE))
+  expect_equal(
+    projects$grantee[3:4],
+    rep("Family & Community Services, Inc.", 2)
+  )
+  expect_true(is.na(projects$grantee[5]))
+  expect_true(projects$entries[5] + projects$exits[5] > 0)
+  expect_equal(projects$entries[3:4], c(0L, 0L))
+})
+
+test_that("print_projects filters and prints each group", {
+  dm <- make_fixture_dm()
+  config <- make_fixture_config()
+
+  output <- cli::cli_fmt(
+    printed <- print_projects(
+      dm = dm,
+      config = config,
+      which = "not_in_config"
+    )
+  )
+  expect_equal(printed$project_id, "3")
+  expect_true(any(grepl("Not in _config.yml", output)))
+
+  active <- print_projects(
+    dm = dm,
+    config = config,
+    active_only = TRUE
+  ) |>
+    suppressMessages()
+  expect_false(any(c("4", "99") %in% active$project_id))
+
+  lines <- format_project_line(
+    project_id = c("4", "99"),
+    project_name = c("Project D", NA),
+    config_name = c("Project D (old name)", "Ghost"),
+    in_data = c(TRUE, FALSE),
+    entries = c(0L, 0L),
+    exits = c(0L, 0L)
+  )
+  expect_match(lines[1], "config label: Project D \\(old name\\)")
+  expect_match(lines[2], "Ghost.*not in the data")
+})

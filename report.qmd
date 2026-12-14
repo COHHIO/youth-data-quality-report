@@ -71,6 +71,11 @@ The percent is the number of clients who gave a complete answer out of all the c
 
 Follow-up questions that are only asked after a given answer (for example, *When Occurred* for domestic violence survivors) are not included here; they are analysed in their data element sections.
 
+```{r grantee-comparison}
+#| child: qmd/_grantee_comparison.qmd
+#| eval: !expr grantee$is_all_grantees
+```
+
 ## Data Elements Analysis
 
 ### Introduction
@@ -97,6 +102,11 @@ Project start and project exit figures describe different groups of enrollments:
 {{< include qmd/_03_common.qmd >}}
 
 {{< include qmd/_04_rhy.qmd >}}
+
+```{r grantee-summaries}
+#| child: qmd/_grantee_summaries.qmd
+#| eval: !expr grantee$is_all_grantees
+```
 
 ```{r appendix}
 #| child: qmd/_05_appendix.qmd

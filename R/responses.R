@@ -244,6 +244,46 @@ summarise_response_rates <- function(responses, registry) {
 }
 
 
+#' Compute response rates per grantee
+#'
+#' @description The rates of [summarise_response_rates()], once for All
+#'   Grantees and once for each grantee with programs (see
+#'   [reported_grantees()]), for the grantee comparison in the All Grantees
+#'   report. Each grantee's rates come from its own projects' responses, so
+#'   they match the summary chart of its own report. Every grantee gets a
+#'   row for every element and stage, with `n_total` 0 when none of its
+#'   clients were required to answer.
+#'
+#' @param responses (Data frame) Output of [build_responses()], for All
+#'   Grantees.
+#' @param registry (Data frame) Output of [create_element_registry()].
+#' @param config (List) Output of [read_config()].
+#'
+#' @return (Data frame) The columns of [summarise_response_rates()] plus
+#'   `grantee` (String), All Grantees first and then the grantees in config
+#'   order.
+summarise_response_rates_by_grantee <- function(responses, registry, config) {
+  all_grantees <- purrr::keep(
+    config$grantees,
+    function(grantee) grantee$is_all_grantees
+  )
+
+  purrr::map(
+    c(all_grantees, reported_grantees(config = config)),
+    function(grantee) {
+      responses |>
+        dplyr::filter(as.character(project_id) %in% grantee$project_ids) |>
+        summarise_response_rates(registry = registry) |>
+        dplyr::mutate(
+          grantee = grantee$name,
+          .before = 1
+        )
+    }
+  ) |>
+    purrr::list_rbind()
+}
+
+
 #' Describe how many required clients gave no response to an element
 #'
 #' @description The sentence below an element's chart and table, giving
@@ -299,6 +339,229 @@ describe_missing_responses <- function(responses, element) {
       "At {counts$stage_name[1]}, {first}; at {counts$stage_name[2]}, ",
       "{counts$n_missing[2]} of the {counts$n_total[2]} ({counts$pct[2]})."
     )
+  )
+}
+
+
+#' Keep the rows of one data element group
+#'
+#' @description A data element group is the elements of one HMIS file, or
+#'   a subset of them when the file holds more than one group (e.g. the
+#'   Health Status elements of `HealthAndDV.csv`, which also holds
+#'   Domestic Violence). Shared by the group overview functions.
+#'
+#' @param data (Data frame) Rows with `file` and `element` columns, e.g.
+#'   the registry or the output of [summarise_response_rates()].
+#' @param file (String) HMIS file, e.g. `"Disabilities.csv"`.
+#' @param elements (Character or `NULL`) Element IDs to keep; `NULL` keeps
+#'   every element of `file`.
+#'
+#' @return (Data frame) The rows of `data` in the group.
+#' @noRd
+filter_element_group <- function(data, file, elements = NULL) {
+  selected_file <- file
+  data <- dplyr::filter(data, file == selected_file)
+
+  if (is.null(elements)) {
+    return(data)
+  }
+
+  dplyr::filter(data, element %in% elements)
+}
+
+
+#' Count how many of a file's questions each required client answered
+#'
+#' @description The record-level view of a program-specific file, shared
+#'   by [plot_record_completeness()] and [table_record_completeness()]. The
+#'   per-element tables give how many clients answered each question; this
+#'   shows whether the gaps fall on the same records, separating a whole
+#'   assessment left blank from one question left out. Each enrollment and
+#'   stage required to answer the file's ungated elements (see
+#'   [create_element_registry()]) falls in one category: all answered, "k
+#'   of K answered" for each partial count, or no answer provided. The last
+#'   merges a record entered with every answer missing and no record at all
+#'   (the *Missing records* check separates those), because the split
+#'   confused readers. Every category gets a row even at zero, so an empty
+#'   partial row shows the gaps are not scattered.
+#'
+#'   The ungated elements of `file` must share one universe at a stage, so
+#'   every client is asked the same number of questions (true of
+#'   `Disabilities.csv`, required for all clients).
+#'
+#' @param responses (Data frame) Output of [build_responses()], usually
+#'   filtered to one grantee.
+#' @param registry (Data frame) Output of [create_element_registry()].
+#' @param file (String) Program-specific HMIS file, e.g.
+#'   `"Disabilities.csv"`.
+#' @param elements (Character or `NULL`) Element IDs to keep when the
+#'   group is only part of `file` (e.g. the Health Status elements of
+#'   `HealthAndDV.csv`); `NULL` keeps every element of `file`.
+#'
+#' @return (Data frame) `stage`, `category` (Factor, from all answered to
+#'   no answer), `n`, `n_total`, and `pct` (0 to 1, `NA` when `n_total` is
+#'   0); or `NULL` when no client was required to answer at any stage.
+count_record_completeness <- function(
+  responses,
+  registry,
+  file,
+  elements = NULL
+) {
+  selected_file <- file
+
+  elements <- registry |>
+    filter_element_group(
+      file = file,
+      elements = elements
+    ) |>
+    dplyr::filter(is.na(gate_column)) |>
+    dplyr::distinct(element, stage, universe)
+
+  n_universes <- dplyr::summarise(
+    elements,
+    n = dplyr::n_distinct(universe),
+    .by = stage
+  )
+  if (any(n_universes$n > 1)) {
+    cli::cli_abort(
+      "The questions of {.file {selected_file}} must share one universe at each stage."
+    )
+  }
+
+  per_record <- responses |>
+    dplyr::semi_join(
+      y = elements,
+      by = c("element", "stage")
+    ) |>
+    dplyr::summarise(
+      n_answered = sum(is_response),
+      .by = c(dplyr::all_of(id_columns()), stage)
+    )
+
+  if (nrow(per_record) == 0) {
+    return(NULL)
+  }
+
+  n_questions <- dplyr::count(elements, stage, name = "n_questions")
+  stages <- intersect(c("entry", "exit"), n_questions$stage)
+  k <- max(n_questions$n_questions)
+
+  categories <- c(
+    glue::glue("All {k} answered"),
+    glue::glue("{seq(from = k - 1, to = 1)} of {k} answered"),
+    "None answered"
+  )
+
+  per_record |>
+    dplyr::left_join(
+      y = n_questions,
+      by = "stage"
+    ) |>
+    dplyr::mutate(
+      category = dplyr::case_when(
+        n_answered == n_questions ~ categories[[1]],
+        n_answered > 0 ~ glue::glue("{n_answered} of {n_questions} answered"),
+        .default = "None answered"
+      ),
+      category = factor(category, levels = categories),
+      stage = factor(stage, levels = stages)
+    ) |>
+    dplyr::count(stage, category, .drop = FALSE) |>
+    dplyr::mutate(
+      stage = as.character(stage),
+      n_total = sum(n),
+      pct = dplyr::if_else(n_total == 0, NA_real_, n / n_total),
+      .by = stage
+    )
+}
+
+
+#' Describe which question the records missing one answer left out
+#'
+#' @description The sentence below [table_record_completeness()]. When the
+#'   gaps in a file fall on one question per record, which question it was
+#'   says whether a form or workflow leaves it out. Questions are listed
+#'   most often left out first. A stage with no such record is left out,
+#'   and the sentence is empty when neither stage has any.
+#'
+#' @inheritParams count_record_completeness
+#'
+#' @return (String) E.g. "Of the 93 project start records with one
+#'   question unanswered, 46 left out HIV/AIDS and 42 Substance Use
+#'   Disorder; of the 104 project exit records with one question
+#'   unanswered, 72 left out HIV/AIDS and 31 Substance Use Disorder."
+describe_one_unanswered <- function(
+  responses,
+  registry,
+  file,
+  elements = NULL
+) {
+  stage_names <- c(entry = "project start", exit = "project exit")
+
+  elements <- registry |>
+    filter_element_group(
+      file = file,
+      elements = elements
+    ) |>
+    dplyr::filter(is.na(gate_column)) |>
+    dplyr::distinct(element, stage, label)
+
+  left_out <- responses |>
+    dplyr::semi_join(
+      y = elements,
+      by = c("element", "stage")
+    ) |>
+    dplyr::filter(
+      sum(!is_response) == 1,
+      dplyr::n() > 1,
+      .by = c(dplyr::all_of(id_columns()), stage)
+    ) |>
+    dplyr::filter(!is_response) |>
+    dplyr::left_join(
+      y = elements,
+      by = c("element", "stage")
+    ) |>
+    dplyr::count(stage, label) |>
+    dplyr::arrange(
+      match(stage, names(stage_names)),
+      dplyr::desc(n),
+      label
+    )
+
+  if (nrow(left_out) == 0) {
+    return("")
+  }
+
+  parts <- left_out |>
+    dplyr::mutate(
+      item = dplyr::if_else(
+        dplyr::row_number() == 1,
+        glue::glue("{n} left out {label}"),
+        glue::glue("{n} {label}")
+      ),
+      .by = stage
+    ) |>
+    dplyr::summarise(
+      n_records = sum(n),
+      items = glue::glue_collapse(
+        item,
+        sep = ", ",
+        last = " and "
+      ),
+      .by = stage
+    ) |>
+    dplyr::mutate(
+      record_noun = dplyr::if_else(n_records == 1, "record", "records"),
+      text = glue::glue(
+        "the {n_records} {stage_names[stage]} {record_noun} with one ",
+        "question unanswered, {items}"
+      )
+    )
+
+  paste0(
+    "Of ",
+    glue::glue_collapse(parts$text, sep = "; of "),
+    "."
   )
 }
 

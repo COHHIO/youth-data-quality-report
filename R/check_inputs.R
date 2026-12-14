@@ -308,18 +308,21 @@ build_any_source_input <- function(population, sources) {
 #'   during the enrollment.
 #'
 #'   Services dated before the entry date or after the exit date are
-#'   counted separately: they belong to the enrollment's record but not to
+#'   flagged separately: they belong to the enrollment's record but not to
 #'   the time the client was enrolled, so they are a data entry problem of
 #'   their own (for example, an enrollment that ended in August with a
-#'   service in September). A service with no type is not a service, and
-#'   one with no date cannot be placed, so neither counts.
+#'   service in September). Only whether a client has at least one matters,
+#'   not how many or of which type, and the two flags are independent: a
+#'   client with services both during and outside the enrollment has both.
+#'   A service with no type is not a service, and one with no date cannot
+#'   be placed, so neither counts.
 #'
 #' @inheritParams build_check_inputs
 #'
 #' @return (Data frame) `stage`, the ID columns, `project_id`,
 #'   `has_service` (`"Yes"` or `"No"`, for a service during the
-#'   enrollment), `n_before_entry`, and `n_after_exit` (both Integer,
-#'   services dated outside the enrollment).
+#'   enrollment), and `has_service_outside` (`"Yes"` or `"No"`, for a
+#'   service dated before entry or after exit).
 #' @noRd
 build_services_input <- function(dm, population) {
   enrollments <- purrr::map(
@@ -336,7 +339,7 @@ build_services_input <- function(dm, population) {
       by = id_columns()
     )
 
-  counts <- enrollments |>
+  flags <- enrollments |>
     dplyr::distinct(
       dplyr::pick(dplyr::all_of(id_columns())),
       entry_date,
@@ -353,36 +356,40 @@ build_services_input <- function(dm, population) {
       by = id_columns()
     ) |>
     dplyr::summarise(
-      n_during = sum(
+      any_during = any(
         date_provided >= entry_date &
           (is.na(exit_date) | date_provided <= exit_date)
       ),
-      n_before_entry = sum(date_provided < entry_date),
-      n_after_exit = sum(!is.na(exit_date) & date_provided > exit_date),
+      any_outside = any(
+        date_provided < entry_date |
+          (!is.na(exit_date) & date_provided > exit_date)
+      ),
       .by = dplyr::all_of(id_columns())
     )
 
   enrollments |>
     dplyr::left_join(
-      y = counts,
+      y = flags,
       by = id_columns()
     ) |>
     dplyr::mutate(
       has_service = dplyr::if_else(
-        dplyr::coalesce(n_during, 0L) > 0,
+        dplyr::coalesce(any_during, FALSE),
         "Yes",
         "No"
       ),
-      n_before_entry = dplyr::coalesce(n_before_entry, 0L),
-      n_after_exit = dplyr::coalesce(n_after_exit, 0L)
+      has_service_outside = dplyr::if_else(
+        dplyr::coalesce(any_outside, FALSE),
+        "Yes",
+        "No"
+      )
     ) |>
     dplyr::select(
       stage,
       dplyr::all_of(id_columns()),
       project_id,
       has_service,
-      n_before_entry,
-      n_after_exit
+      has_service_outside
     )
 }
 

@@ -522,7 +522,7 @@ check_services_outside_enrollment <- function(report_data) {
       new_check(
         area = "Services",
         check = "Heads of household and/or adults with a service dated outside the enrollment",
-        n_affected = sum(rows$n_before_entry + rows$n_after_exit > 0),
+        n_affected = sum(rows$has_service_outside == "Yes"),
         n_total = nrow(rows),
         stage = stage_value
       )

@@ -309,3 +309,186 @@ test_that("describe_population gives totals, entries, and exit sources", {
   expect_length(strsplit(text, "\n\n")[[1]], 3)
   expect_no_match(text, "accounted for")
 })
+
+test_that("summarise_response_rates_by_grantee splits rates by grantee", {
+  responses <- fixture_responses()
+  registry <- create_element_registry()
+  config <- make_fixture_config()
+  rates <- summarise_response_rates_by_grantee(
+    responses = responses,
+    registry = registry,
+    config = config
+  )
+  all_rates <- summarise_response_rates(
+    responses = dplyr::filter(
+      responses,
+      as.character(project_id) %in% config$grantees[[1]]$project_ids
+    ),
+    registry = registry
+  )
+
+  expect_equal(
+    unique(rates$grantee),
+    c("All Grantees", "Grantee A", "Family & Community Services, Inc.")
+  )
+  expect_equal(
+    dplyr::select(
+      dplyr::filter(rates, grantee == "All Grantees"),
+      -grantee
+    ),
+    all_rates
+  )
+  expect_equal(
+    nrow(dplyr::filter(rates, grantee == "Grantee A")),
+    nrow(all_rates)
+  )
+  expect_equal(
+    sum(rates$n_total[rates$grantee != "All Grantees"]),
+    sum(all_rates$n_total)
+  )
+})
+
+record_completeness_inputs <- function() {
+  registry <- tidyr::expand_grid(
+    element = c("a", "b", "c"),
+    stage = c("entry", "exit")
+  ) |>
+    dplyr::mutate(
+      file = "X.csv",
+      label = toupper(element),
+      universe = "all_clients",
+      gate_column = NA_character_
+    )
+  # Enrollment 1 answers all, 2 skips b, 3 has a record with no answers,
+  # 4 has no record (both no answer provided); all at entry only
+  answered <- tibble::tribble(
+    ~enrollment_id , ~a    , ~b    , ~c    ,
+    "1"            , TRUE  , TRUE  , TRUE  ,
+    "2"            , TRUE  , FALSE , TRUE  ,
+    "3"            , FALSE , FALSE , FALSE ,
+    "4"            , FALSE , FALSE , FALSE
+  )
+  responses <- answered |>
+    tidyr::pivot_longer(
+      cols = c(a, b, c),
+      names_to = "element",
+      values_to = "is_response"
+    ) |>
+    dplyr::mutate(
+      personal_id = enrollment_id,
+      organization_id = "1",
+      stage = "entry"
+    )
+  list(
+    registry = registry,
+    responses = responses
+  )
+}
+
+test_that("count_record_completeness puts each enrollment in one category", {
+  inputs <- record_completeness_inputs()
+  counts <- count_record_completeness(
+    responses = inputs$responses,
+    registry = inputs$registry,
+    file = "X.csv"
+  )
+
+  expect_equal(
+    levels(counts$category),
+    c(
+      "All 3 answered",
+      "2 of 3 answered",
+      "1 of 3 answered",
+      "None answered"
+    )
+  )
+  entry <- dplyr::filter(counts, stage == "entry")
+  expect_equal(entry$n, c(1L, 1L, 0L, 2L))
+  expect_equal(entry$pct, c(0.25, 0.25, 0, 0.5))
+  exit <- dplyr::filter(counts, stage == "exit")
+  expect_equal(exit$n, rep(0L, 4))
+  expect_true(all(is.na(exit$pct)))
+})
+
+test_that("count_record_completeness counts only the given elements", {
+  inputs <- record_completeness_inputs()
+  counts <- count_record_completeness(
+    responses = inputs$responses,
+    registry = inputs$registry,
+    file = "X.csv",
+    elements = c("a", "c")
+  )
+
+  expect_equal(
+    levels(counts$category),
+    c("All 2 answered", "1 of 2 answered", "None answered")
+  )
+  # Enrollment 2 answered a and c, so its skipped b no longer counts
+  expect_equal(dplyr::filter(counts, stage == "entry")$n, c(2L, 0L, 2L))
+  expect_equal(
+    describe_one_unanswered(
+      responses = inputs$responses,
+      registry = inputs$registry,
+      file = "X.csv",
+      elements = c("a", "c")
+    ),
+    ""
+  )
+})
+
+test_that("health_status_elements are HealthAndDV.csv elements with one universe", {
+  registry <- create_element_registry()
+  health <- dplyr::filter(registry, element %in% health_status_elements())
+
+  expect_setequal(unique(health$element), health_status_elements())
+  expect_true(all(health$file == "HealthAndDV.csv"))
+  expect_true(all(is.na(health$gate_column)))
+  expect_equal(dplyr::n_distinct(health$universe), 1)
+})
+
+test_that("count_record_completeness rejects questions with different universes", {
+  inputs <- record_completeness_inputs()
+  inputs$registry$universe[[1]] <- "adults"
+
+  expect_error(
+    count_record_completeness(
+      responses = inputs$responses,
+      registry = inputs$registry,
+      file = "X.csv"
+    ),
+    class = "rlang_error"
+  )
+})
+
+test_that("count_record_completeness returns NULL when nobody is required", {
+  inputs <- record_completeness_inputs()
+
+  expect_null(
+    count_record_completeness(
+      responses = inputs$responses[0, ],
+      registry = inputs$registry,
+      file = "X.csv"
+    )
+  )
+})
+
+test_that("describe_one_unanswered names the question left out", {
+  inputs <- record_completeness_inputs()
+
+  expect_equal(
+    describe_one_unanswered(
+      responses = inputs$responses,
+      registry = inputs$registry,
+      file = "X.csv"
+    ),
+    "Of the 1 project start record with one question unanswered, 1 left out B."
+  )
+  expect_equal(
+    describe_one_unanswered(
+      responses = dplyr::filter(inputs$responses, enrollment_id != "2"),
+      registry = inputs$registry,
+      file = "X.csv"
+    ),
+    ""
+  )
+})

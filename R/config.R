@@ -364,22 +364,7 @@ migrate_config_to_ids <- function(file, dm) {
 #'   `project_name` (name in the data), `config_name` (label in the config),
 #'   `grantee`, `organization_id`, and `probable_grantee`.
 check_config_coverage <- function(dm, config) {
-  configured <- purrr::keep(
-    config$grantees,
-    function(grantee) !grantee$is_all_grantees
-  ) |>
-    purrr::map(
-      function(grantee) {
-        grantee$projects |>
-          dplyr::mutate(grantee = grantee$name)
-      }
-    ) |>
-    purrr::list_rbind() |>
-    dplyr::select(
-      grantee,
-      project_id = id,
-      config_name = name
-    )
+  configured <- configured_projects(config = config)
 
   projects <- dm$project |>
     dplyr::mutate(project_id = as.character(project_id)) |>
@@ -549,4 +534,254 @@ grantees_to_render <- function(config) {
   }
 
   config$grantees[has_projects]
+}
+
+
+#' Select the grantees covered by the All Grantees report
+#'
+#' @description The configured grantees with at least one project, in
+#'   config order, without the derived "All Grantees" entry. Unlike
+#'   [grantees_to_render()] it does not warn, so the report can call it.
+#'
+#' @param config (List) Output of [read_config()].
+#'
+#' @return (List) Grantees, as described in [read_config()].
+reported_grantees <- function(config) {
+  purrr::keep(
+    config$grantees,
+    function(grantee) {
+      !grantee$is_all_grantees && length(grantee$project_ids) > 0
+    }
+  )
+}
+
+
+#' List the projects assigned to a grantee in the config
+#'
+#' @param config (List) Output of [read_config()].
+#'
+#' @return (Data frame) One row per configured project with `grantee`,
+#'   `project_id` (Character), and `config_name` (the label in the config).
+#' @noRd
+configured_projects <- function(config) {
+  purrr::keep(
+    config$grantees,
+    function(grantee) !grantee$is_all_grantees
+  ) |>
+    purrr::map(
+      function(grantee) {
+        grantee$projects |>
+          dplyr::mutate(grantee = grantee$name)
+      }
+    ) |>
+    purrr::list_rbind(
+      ptype = tibble::tibble(
+        id = character(),
+        name = character(),
+        grantee = character()
+      )
+    ) |>
+    dplyr::select(
+      grantee,
+      project_id = id,
+      config_name = name
+    )
+}
+
+
+#' List every project in the data and the config
+#'
+#' @description One row per project found in `dm$project`, in
+#'   `_config.yml`, or in both, with its ID, whether the config assigns it to
+#'   a grantee, and its entries and exits in the config period. Use it to
+#'   look up a project's ID before adding it to `_config.yml`;
+#'   [print_projects()] shows the same table grouped by grantee.
+#'
+#' @param dm (List) Data model from `ryha::create_dm()`, for example
+#'   `targets::tar_read(dm)`.
+#' @param config (List) Output of [read_config()].
+#'
+#' @return (Data frame) `project_id` (Character), `project_name` (name in the
+#'   data, `NA` for a configured ID that is not in the data), `in_config`
+#'   (Logical), `grantee`, `config_name` (label in the config), `in_data`
+#'   (Logical), and `entries` and `exits` (Integer, enrollments that started
+#'   or ended in the period). Configured projects come first, by grantee in
+#'   config order, then the rest, active projects first.
+list_projects <- function(dm, config) {
+  configured <- configured_projects(config = config)
+
+  projects <- dm$project |>
+    dplyr::mutate(
+      project_id = as.character(project_id),
+      in_data = TRUE
+    ) |>
+    dplyr::select(project_id, project_name, in_data)
+
+  population <- build_population(
+    dm = dm,
+    period = config$period
+  )
+
+  entries <- dplyr::count(
+    population$entries,
+    project_id,
+    name = "entries"
+  )
+  exits <- dplyr::count(
+    population$exits,
+    project_id,
+    name = "exits"
+  )
+
+  grantee_order <- unique(configured$grantee)
+
+  projects |>
+    dplyr::full_join(
+      y = configured,
+      by = "project_id"
+    ) |>
+    dplyr::left_join(
+      y = entries,
+      by = "project_id"
+    ) |>
+    dplyr::left_join(
+      y = exits,
+      by = "project_id"
+    ) |>
+    dplyr::mutate(
+      in_config = !is.na(grantee),
+      in_data = !is.na(in_data),
+      entries = dplyr::coalesce(entries, 0L),
+      exits = dplyr::coalesce(exits, 0L)
+    ) |>
+    dplyr::arrange(
+      !in_config,
+      match(grantee, grantee_order),
+      entries + exits == 0,
+      nchar(project_id),
+      project_id
+    ) |>
+    dplyr::select(
+      project_id,
+      project_name,
+      in_config,
+      grantee,
+      config_name,
+      in_data,
+      entries,
+      exits
+    )
+}
+
+
+#' Print every project in the data and the config
+#'
+#' @description Prints [list_projects()] grouped by grantee, then the
+#'   projects no grantee lists, one line per project with its ID, name, and
+#'   entries and exits in the period. A configured project whose name in the
+#'   data differs from its config label shows the label, and a configured ID
+#'   that is not in the data says so.
+#'
+#' @param dm (List) Data model from `ryha::create_dm()`, for example
+#'   `targets::tar_read(dm)`.
+#' @param config (List) Output of [read_config()].
+#' @param which (String) `"all"` (the default), `"in_config"`, or
+#'   `"not_in_config"`.
+#' @param active_only (Logical) If `TRUE`, leave out projects with no entries
+#'   or exits in the period.
+#'
+#' @return (Data frame) Invisibly, the rows of [list_projects()] that were
+#'   printed.
+print_projects <- function(
+  dm,
+  config,
+  which = c("all", "in_config", "not_in_config"),
+  active_only = FALSE
+) {
+  which <- rlang::arg_match(which)
+
+  projects <- list_projects(
+    dm = dm,
+    config = config
+  ) |>
+    dplyr::filter(
+      which == "all" | in_config == (which == "in_config"),
+      !active_only | entries + exits > 0
+    )
+
+  period <- glue::glue("{config$period$start} to {config$period$end}")
+  cli::cli_text("Projects, with entries and exits from {period}:")
+
+  if (nrow(projects) == 0) {
+    cli::cli_text("No projects to show.")
+    return(invisible(projects))
+  }
+
+  groups <- projects |>
+    dplyr::mutate(
+      group = dplyr::coalesce(grantee, "Not in _config.yml"),
+      line = format_project_line(
+        project_id = project_id,
+        project_name = project_name,
+        config_name = config_name,
+        in_data = in_data,
+        entries = entries,
+        exits = exits
+      )
+    )
+
+  purrr::walk(
+    unique(groups$group),
+    function(group_name) {
+      lines <- groups$line[groups$group == group_name]
+      heading <- glue::glue(
+        "{group_name} ({length(lines)} project{ifelse(length(lines) == 1, '', 's')})"
+      )
+      cli::cli_h2("{heading}")
+      cli::cli_verbatim(lines)
+    }
+  )
+
+  invisible(projects)
+}
+
+
+#' Format one line per project for [print_projects()]
+#'
+#' @param project_id,project_name,config_name,in_data,entries,exits Columns
+#'   of [list_projects()].
+#'
+#' @return (Character) One line per project.
+#' @noRd
+format_project_line <- function(
+  project_id,
+  project_name,
+  config_name,
+  in_data,
+  entries,
+  exits
+) {
+  activity <- dplyr::if_else(
+    entries + exits == 0,
+    "no entries or exits",
+    glue::glue(
+      "{entries} entr{ifelse(entries == 1, 'y', 'ies')}, ",
+      "{exits} exit{ifelse(exits == 1, '', 's')}"
+    )
+  )
+
+  note <- dplyr::case_when(
+    !in_data ~ glue::glue(" [not in the data; config label: {config_name}]"),
+    !is.na(config_name) & config_name != project_name ~
+      glue::glue(" [config label: {config_name}]"),
+    .default = ""
+  )
+
+  name <- dplyr::coalesce(project_name, config_name)
+
+  glue::glue(
+    "  {format(project_id, width = max(nchar(project_id)))}  {name}  ",
+    "({activity}){note}"
+  ) |>
+    as.character()
 }

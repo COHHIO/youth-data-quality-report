@@ -125,21 +125,7 @@ plot_response_rates <- function(rates) {
 
   palette <- report_palette()
   stage_names <- c(entry = "Project start", exit = "Project exit")
-  # Short, wrapped file names leave the bars room on a portrait page
-  file_names <- c(
-    "Client.csv" = "Client",
-    "Enrollment.csv" = "Enrollment",
-    "IncomeBenefits.csv" = "Income\nBenefits",
-    "Disabilities.csv" = "Disabilities",
-    "HealthAndDV.csv" = "Health and\nDomestic\nViolence",
-    "EmploymentEducation.csv" = "Employment\nEducation",
-    "Exit.csv" = "Exit"
-  )
-  other_files <- sort(setdiff(unique(rates$file), names(file_names)))
-  file_names <- c(
-    file_names,
-    purrr::set_names(other_files)
-  )
+  file_names <- summary_file_names(files = rates$file)
 
   # An element can come from different files at entry and exit (Living
   # Situation), so a row is keyed by file and label. Elements missing from
@@ -266,6 +252,498 @@ plot_response_rates <- function(rates) {
       panel.spacing.y = grid::unit(0.6, "lines"),
       panel.grid.major.x = ggplot2::element_blank()
     )
+}
+
+
+#' Plot the response rates of the elements in one HMIS file
+#'
+#' @description The overview chart at the start of a data element group
+#'   (e.g. Health Conditions and Disabilities): one row per element in
+#'   `file` and one panel per stage, each bar the share of required clients
+#'   who gave a complete answer, labelled with the percent and `n/N`. It is
+#'   the file's slice of [plot_response_rates()], drawn alone so the group's
+#'   elements can be compared before their detail sections. Elements keep
+#'   the order of `rates`, which is the registry order, and so the order of
+#'   the detail sections that follow. The counts are in
+#'   [table_file_response_rates()].
+#'
+#' @param rates (Data frame) Output of [summarise_response_rates()].
+#' @param file (String) HMIS file, e.g. `"Disabilities.csv"`.
+#' @param elements (Character or `NULL`) Element IDs to keep when the
+#'   group is only part of `file` (e.g. the Health Status elements of
+#'   `HealthAndDV.csv`); `NULL` keeps every element of `file`.
+#'
+#' @return (ggplot) Horizontal bars, elements in rows and stages in
+#'   columns; or a placeholder when `rates` has no rows for `file`.
+plot_file_response_rates <- function(rates, file, elements = NULL) {
+  rates <- filter_element_group(
+    data = rates,
+    file = file,
+    elements = elements
+  )
+
+  if (nrow(rates) == 0) {
+    return(plot_placeholder(message = "No records in this period"))
+  }
+
+  palette <- report_palette()
+  stage_names <- c(entry = "Project start", exit = "Project exit")
+
+  # ggplot draws the first level at the bottom, so the order is reversed
+  label_order <- rev(unique(rates$label))
+
+  plot_data <- rates |>
+    tidyr::complete(
+      label,
+      stage = names(stage_names)
+    ) |>
+    dplyr::mutate(
+      collected = !is.na(n_total),
+      label = factor(
+        label,
+        levels = label_order
+      ),
+      stage = factor(
+        stage_names[stage],
+        levels = stage_names
+      ),
+      bar_label = dplyr::case_when(
+        !collected ~ "Not collected",
+        n_total == 0 ~ "No clients",
+        .default = paste0(
+          scales::percent(pct_response, accuracy = 1),
+          " (",
+          n_response,
+          "/",
+          n_total,
+          ")"
+        )
+      )
+    )
+  collected <- dplyr::filter(plot_data, collected)
+  not_collected <- dplyr::filter(plot_data, !collected)
+
+  ggplot2::ggplot(
+    mapping = ggplot2::aes(y = label)
+  ) +
+    ggplot2::geom_col(
+      data = collected,
+      mapping = ggplot2::aes(x = 1),
+      fill = palette$lighter_blue,
+      width = 0.7
+    ) +
+    ggplot2::geom_col(
+      data = collected,
+      mapping = ggplot2::aes(x = pct_response),
+      fill = status_colours(statuses = response_label())[[1]],
+      width = 0.7
+    ) +
+    ggplot2::geom_text(
+      data = collected,
+      mapping = ggplot2::aes(
+        x = 1.04,
+        label = bar_label
+      ),
+      hjust = 0,
+      size = 2.6,
+      colour = palette$ink,
+      family = "Roboto"
+    ) +
+    ggplot2::geom_col(
+      data = not_collected,
+      mapping = ggplot2::aes(x = 1),
+      fill = palette$grid,
+      width = 0.7
+    ) +
+    ggplot2::geom_text(
+      data = not_collected,
+      mapping = ggplot2::aes(
+        x = 0.5,
+        label = bar_label
+      ),
+      size = 2.4,
+      fontface = "italic",
+      colour = "#757575",
+      family = "Roboto"
+    ) +
+    ggplot2::facet_grid(
+      cols = ggplot2::vars(stage)
+    ) +
+    ggplot2::scale_x_continuous(
+      labels = scales::label_percent(),
+      breaks = c(0, 0.5, 1),
+      limits = c(0, 1.6),
+      expand = ggplot2::expansion(mult = c(0, 0))
+    ) +
+    ggplot2::labs(
+      x = NULL,
+      y = NULL
+    ) +
+    theme_report() +
+    ggplot2::theme(
+      panel.grid.major.x = ggplot2::element_blank()
+    )
+}
+
+
+#' Plot how many of a file's questions each required client answered
+#'
+#' @description The record completeness chart of a data element group's
+#'   overview: one horizontal bar per category of
+#'   [count_record_completeness()], as a share of the clients required to
+#'   answer, in one panel per stage. Complete records are in the response
+#'   blue, partial ones in light blue, and *None answered* in the
+#'   *Data not collected* red. Every category gets a bar even at zero, so
+#'   an empty partial row shows the gaps are not scattered. The counts are
+#'   in [table_record_completeness()].
+#'
+#' @inheritParams count_record_completeness
+#'
+#' @return (ggplot) Horizontal bars, stages in rows; or a placeholder when
+#'   no client was required to answer.
+plot_record_completeness <- function(
+  responses,
+  registry,
+  file,
+  elements = NULL
+) {
+  counts <- count_record_completeness(
+    responses = responses,
+    registry = registry,
+    file = file,
+    elements = elements
+  )
+
+  if (is.null(counts)) {
+    return(plot_placeholder(message = "No client was asked these questions in this period"))
+  }
+
+  palette <- report_palette()
+  categories <- levels(counts$category)
+  n_categories <- length(categories)
+  stage_names <- c(entry = "Project start", exit = "Project exit")
+  stage_totals <- dplyr::distinct(counts, stage, n_total)
+  stage_labels <- paste0(
+    stage_names[stage_totals$stage],
+    " (N = ",
+    stage_totals$n_total,
+    ")"
+  ) |>
+    purrr::set_names(stage_totals$stage)
+
+  fills <- c(
+    status_colours(statuses = response_label())[[1]],
+    rep(palette$light_blue, n_categories - 2),
+    status_colours(statuses = "Data not collected")[[1]]
+  ) |>
+    purrr::set_names(categories)
+
+  # ggplot draws the first level at the bottom, so the order is reversed
+  plot_data <- counts |>
+    dplyr::mutate(
+      category = factor(
+        category,
+        levels = rev(categories)
+      ),
+      stage = factor(
+        stage_labels[stage],
+        levels = stage_labels
+      ),
+      pct = dplyr::coalesce(pct, 0),
+      bar_label = scales::percent(pct, accuracy = 1)
+    )
+
+  ggplot2::ggplot(
+    data = plot_data,
+    mapping = ggplot2::aes(
+      x = pct,
+      y = category
+    )
+  ) +
+    ggplot2::geom_col(
+      mapping = ggplot2::aes(fill = category),
+      width = 0.7
+    ) +
+    ggplot2::geom_text(
+      mapping = ggplot2::aes(label = bar_label),
+      hjust = -0.15,
+      size = 2.6,
+      colour = palette$ink,
+      family = "Roboto"
+    ) +
+    ggplot2::facet_wrap(
+      facets = ggplot2::vars(stage),
+      ncol = 1
+    ) +
+    ggplot2::scale_fill_manual(
+      values = fills,
+      guide = "none"
+    ) +
+    ggplot2::scale_x_continuous(
+      labels = scales::label_percent(),
+      breaks = seq(from = 0, to = 1, by = 0.25),
+      limits = c(0, 1.08),
+      expand = ggplot2::expansion(mult = c(0, 0))
+    ) +
+    ggplot2::labs(
+      x = "Share of clients required to answer",
+      y = NULL
+    ) +
+    theme_report() +
+    ggplot2::theme(
+      strip.text = ggplot2::element_text(
+        hjust = 0,
+        face = "bold"
+      )
+    )
+}
+
+
+#' Short names of the HMIS files in the summary charts
+#'
+#' @description Short, wrapped file names leave the bars room on a portrait
+#'   page. Files are in the order of the HMIS CSV specifications; any other
+#'   file goes last, under its own name.
+#'
+#' @param files (Character) Files present in the data.
+#'
+#' @return (Character) Display names named by file, in display order.
+#' @noRd
+summary_file_names <- function(files) {
+  fixed <- c(
+    "Client.csv" = "Client",
+    "Enrollment.csv" = "Enrollment",
+    "IncomeBenefits.csv" = "Income\nBenefits",
+    "Disabilities.csv" = "Disabilities",
+    "HealthAndDV.csv" = "Health and\nDomestic\nViolence",
+    "EmploymentEducation.csv" = "Employment\nEducation",
+    "Exit.csv" = "Exit"
+  )
+  others <- sort(setdiff(unique(files), names(fixed)))
+
+  c(
+    fixed,
+    purrr::set_names(others)
+  )
+}
+
+
+#' Compare response rates across grantees
+#'
+#' @description The grantee comparison of the All Grantees report: a
+#'   heatmap with one row per element and stage and one column per grantee,
+#'   All Grantees first. Each cell gives the percent of required clients
+#'   who gave a complete answer and, below it, the count behind it
+#'   (`41/50`), because each element has its own denominator and a percent
+#'   from a few clients can swing widely. Cells shade from light to the
+#'   response blue; a grantee with no required clients gets a grey cell with
+#'   a dash.
+#'
+#'   Rows exist only for the stages at which an element is collected (the
+#'   registry has no others), grouped by HMIS file in the order of
+#'   [plot_response_rates()]. All rows do not fit one page with the counts,
+#'   so each figure draws the files in `files`.
+#'
+#' @param rates (Data frame) Output of [summarise_response_rates_by_grantee()].
+#' @param files (Character) HMIS files to draw, e.g. `"Client.csv"`.
+#'
+#' @return (ggplot) A heatmap, files in rows and grantees in columns; or a
+#'   placeholder when `rates` has no rows for `files`.
+plot_grantee_comparison <- function(rates, files) {
+  rates <- dplyr::filter(rates, file %in% files)
+
+  if (nrow(rates) == 0) {
+    return(plot_placeholder(message = "No records in this period"))
+  }
+
+  palette <- report_palette()
+  response_blue <- status_colours(statuses = response_label())[[1]]
+  file_names <- summary_file_names(files = rates$file)
+  file_names <- stringr::str_replace_all(file_names, pattern = "\n", " ") |>
+    purrr::set_names(names(file_names))
+  stage_names <- c(entry = "Start", exit = "Exit")
+
+  # ggplot draws the first level at the bottom, so the order is reversed
+  row_order <- rates |>
+    dplyr::distinct(file, element, label, stage) |>
+    dplyr::left_join(
+      y = summary_element_order(),
+      by = c("file", "element")
+    ) |>
+    dplyr::mutate(
+      file_position = match(file, names(file_names)),
+      stage_position = match(stage, names(stage_names))
+    ) |>
+    dplyr::arrange(file_position, position, label, stage_position) |>
+    dplyr::mutate(row = paste(file, label, stage_names[stage], sep = "|")) |>
+    dplyr::pull(row) |>
+    rev()
+
+  grantee_levels <- unique(rates$grantee)
+
+  plot_data <- rates |>
+    dplyr::mutate(
+      row = factor(
+        paste(file, label, stage_names[stage], sep = "|"),
+        levels = row_order
+      ),
+      file = factor(
+        file_names[file],
+        levels = file_names
+      ),
+      grantee = factor(
+        grantee,
+        levels = grantee_levels,
+        labels = stringr::str_wrap(grantee_levels, width = 24)
+      ),
+      has_clients = n_total > 0,
+      fill = dplyr::if_else(has_clients, pct_response, NA_real_),
+      pct_label = dplyr::if_else(
+        has_clients,
+        scales::percent(pct_response, accuracy = 1),
+        "\u2013"
+      ),
+      count_label = dplyr::if_else(
+        has_clients,
+        paste0(n_response, "/", n_total),
+        ""
+      ),
+      text_colour = dplyr::if_else(
+        has_clients & pct_response >= 0.7,
+        "white",
+        palette$ink
+      )
+    )
+
+  ggplot2::ggplot(
+    data = plot_data,
+    mapping = ggplot2::aes(
+      x = grantee,
+      y = row
+    )
+  ) +
+    ggplot2::geom_tile(
+      mapping = ggplot2::aes(fill = fill),
+      colour = "white",
+      linewidth = 0.6
+    ) +
+    ggplot2::geom_text(
+      mapping = ggplot2::aes(
+        label = pct_label,
+        colour = text_colour
+      ),
+      nudge_y = 0.17,
+      size = 2.3,
+      fontface = "bold",
+      family = "Roboto"
+    ) +
+    ggplot2::geom_text(
+      mapping = ggplot2::aes(
+        label = count_label,
+        colour = text_colour
+      ),
+      nudge_y = -0.22,
+      size = 1.8,
+      family = "Roboto"
+    ) +
+    ggplot2::facet_grid(
+      rows = ggplot2::vars(file),
+      scales = "free_y",
+      space = "free_y",
+      switch = "y"
+    ) +
+    ggplot2::scale_fill_gradient(
+      low = palette$lighter_blue,
+      high = response_blue,
+      limits = c(0, 1),
+      na.value = palette$grid,
+      guide = "none"
+    ) +
+    ggplot2::scale_colour_identity() +
+    ggplot2::scale_x_discrete(
+      position = "top",
+      expand = ggplot2::expansion(add = 0)
+    ) +
+    ggplot2::scale_y_discrete(
+      labels = function(row) grantee_comparison_row_label(row = row),
+      expand = ggplot2::expansion(add = 0)
+    ) +
+    ggplot2::labs(
+      x = NULL,
+      y = NULL
+    ) +
+    theme_report() +
+    ggplot2::theme(
+      axis.text.x.top = ggplot2::element_text(
+        angle = 90,
+        hjust = 0,
+        vjust = 0.5,
+        size = 7,
+        lineheight = 0.9
+      ),
+      axis.text.y = ggplot2::element_text(size = 7.5),
+      panel.grid.major.x = ggplot2::element_blank(),
+      strip.placement = "outside",
+      strip.text.y.left = ggplot2::element_text(
+        angle = 90,
+        hjust = 0.5,
+        face = "bold"
+      ),
+      panel.spacing.y = grid::unit(0.5, "lines")
+    )
+}
+
+
+#' Label a row of the grantee comparison
+#'
+#' @param row (Character) Row keys, `file|label|stage`.
+#'
+#' @return (Character) `label · stage`, e.g. "SSN · Start".
+#' @noRd
+grantee_comparison_row_label <- function(row) {
+  parts <- stringr::str_split_fixed(row, pattern = "\\|", n = 3)
+  paste0(parts[, 2], " \u00b7 ", parts[, 3])
+}
+
+
+#' Write the per-grantee summary charts of the All Grantees report
+#'
+#' @description One heading and one [plot_response_rates()] chart per
+#'   grantee, each on its own page, as knitr chunks for `knitr::knit_child()`.
+#'   Each chart needs its own label and caption, which a chunk cannot vary in
+#'   a loop, so the chunks are written out. They read `rates_by_grantee`,
+#'   the output of [summarise_response_rates_by_grantee()], from the
+#'   report's environment.
+#'
+#' @param grantees (List) Output of [reported_grantees()].
+#'
+#' @return (String) Quarto Markdown with one chunk per grantee.
+grantee_summary_chunks <- function(grantees) {
+  names <- purrr::map_chr(grantees, "name")
+  slugs <- names |>
+    stringr::str_to_lower() |>
+    stringr::str_replace_all(pattern = "[^a-z0-9]+", replacement = "-") |>
+    stringr::str_remove_all(pattern = "^-|-$")
+
+  chunks <- glue::glue(
+    "```{{=typst}}",
+    "#pagebreak()",
+    "```",
+    "",
+    "### {names}",
+    "",
+    "```{{r}}",
+    "#| label: fig-response-rates-{slugs}",
+    "#| fig-cap: \"Percent of Clients Who Gave a Complete Answer to Each Question at {stringr::str_replace_all(names, '\"', '')}\"",
+    "#| fig-height: 8.2",
+    "rates_by_grantee |>",
+    "    dplyr::filter(grantee == {encodeString(names, quote = '\"')}) |>",
+    "    plot_response_rates()",
+    "```",
+    .sep = "\n"
+  )
+
+  paste(chunks, collapse = "\n\n")
 }
 
 

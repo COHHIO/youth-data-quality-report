@@ -160,6 +160,62 @@ table_element_responses(
 
 ###### Health Status
 
+**Overview.** The four health status data elements (General, Dental and Mental Health Status and Pregnancy Status) are recorded in `HealthAndDV.csv`, along with Domestic Violence, and are required for heads of household and/or adults at project start and at project exit. The chart below compares their completeness: each bar is the percent of required clients who gave a complete answer, with the number who did and the number required in brackets. The table below it gives the same counts.
+
+```{r}
+#| label: fig-health-status-response-rates
+#| fig-cap: "Percent of Clients Who Gave a Complete Answer to Each Health Status Data Element"
+#| fig-height: 1.9
+summarise_response_rates(
+  responses = report_data$responses,
+  registry = registry
+) |>
+  plot_file_response_rates(
+    file = "HealthAndDV.csv",
+    elements = health_status_elements()
+  )
+```
+
+```{r}
+#| label: tbl-health-status-response-rates
+#| tbl-cap: "Complete Answers to Each Health Status Data Element"
+summarise_response_rates(
+  responses = report_data$responses,
+  registry = registry
+) |>
+  table_file_response_rates(
+    file = "HealthAndDV.csv",
+    elements = health_status_elements()
+  )
+```
+
+The counts above are per question, so they do not show whether the unanswered questions belong to the same clients. The chart and table below count, for each client required to answer, how many of the four questions were answered. *None answered* includes both clients whose health assessment was entered with every answer missing and clients with no assessment entered at all. Clients who answered some of the four questions but not all of them show which questions are being skipped, and the sentence after the table names those questions.
+
+```{r}
+#| label: fig-health-status-record-completeness
+#| fig-cap: "Share of Clients by Number of Health Status Data Elements Answered"
+#| fig-height: 2.9
+plot_record_completeness(
+  responses = report_data$responses,
+  registry = registry,
+  file = "HealthAndDV.csv",
+  elements = health_status_elements()
+)
+```
+
+```{r}
+#| label: tbl-health-status-record-completeness
+#| tbl-cap: "Clients by Number of Health Status Data Elements Answered"
+table_record_completeness(
+  responses = report_data$responses,
+  registry = registry,
+  file = "HealthAndDV.csv",
+  elements = health_status_elements()
+)
+```
+
+`r describe_one_unanswered(responses = report_data$responses, registry = registry, file = "HealthAndDV.csv", elements = health_status_elements())`
+
 **General Health Status.** `r describe_element(registry = registry, element = "general_health_status", responses = report_data$responses)`
 
 ```{r}
@@ -614,13 +670,7 @@ Services are recorded in `Services.csv` at the point they are provided rather th
 table_services(check_inputs = report_data$check_inputs)
 ```
 
-**Services Outside the Enrollment.** A service dated before the enrollment's entry date or after its exit date is attached to the enrollment but was not provided while the client was enrolled, for example a service in September for an enrollment that ended in August. These services are not counted above. The table below shows how many heads of household and/or adults have at least one, and how many services were dated before entry and after exit. An enrollment that has not exited can only have services before entry.
-
-```{r}
-#| label: tbl-services-outside-enrollment
-#| tbl-cap: "Services Dated Outside the Enrollment"
-table_services_outside_enrollment(check_inputs = report_data$check_inputs)
-```
+**Services Outside the Enrollment.** A service dated before the enrollment's entry date or after its exit date is attached to the enrollment but was not provided while the client was enrolled, for example a service in September for an enrollment that ended in August. These services are not counted above. The checks below count the heads of household and/or adults with at least one such service, whatever its type or how many there are. A client can have services both during the enrollment and outside it, and is then counted in both. An enrollment that has not exited can only have services before entry.
 
 ```{r}
 #| label: tbl-checks-services
